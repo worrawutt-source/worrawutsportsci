@@ -57,6 +57,16 @@ Source มี Build `0.4.0.2-MEETING-MONITORING-TEST`, comment `Deploy TEST only
 - NOT TESTED: GAS runtime, Spreadsheet reads/writes, browser workflow, real deployment identity, end-to-end Advisor/Student/Coordinator UAT, performance under live data
 - CONFIRMED BY OWNER: `.gs` files in GitHub match the `.gs` files in the currently used GAS; no duplicate source export/comparison is required. Still NOT TESTED: live workflow behavior, actual frontend rendering/pin behavior, database target/runtime execution and performance (these require observed system behavior, not source comparison).
 
+### Latest change — Admin advisor assignment member roster UI (29 พฤศจิกายน 2569)
+
+- Implemented the approved group-card layout in the existing Admin page section “สถานะอาจารย์ที่ปรึกษาทุกกลุ่ม”.
+- Each active research group is rendered as a distinct responsive card: group/advisor on the left and active member names on the right; the designated leader is sorted first and marked with “หัวหน้ากลุ่ม”.
+- Reused the existing `apiAdminListCourseData` payload (`groups`, `members`, `students`, `users`, `assignments`). No new API, Sheet, schema, or workflow was added.
+- Changed files in RC: `project/frontend/Client.html`, `project/frontend/Styles.html`, and `project/gas-source/00_AppConfigAndEntry.gs` (frontend immutable commit pin).
+- Frontend pin in the RC source now points to `2c187211cb230c216319098cc8da36a7480bcb3d`.
+- Important integration state: these changes are committed to the GitHub RC branch only. The updated `00_AppConfigAndEntry.gs` pin has not been synchronized into the existing GAS; therefore the current running web app has not received this UI change. `setup.gs` remains unchanged.
+- Validation: source replacement and required UI/CSS hooks were checked statically. Browser rendering, live GAS execution, data behavior, and UAT are NOT TESTED. No production data changed and no deployment was performed.
+
 ### Student / Coordinator static workflow review
 
 - `apiSaveGroupProgressDraft`: STUDENT session required; week must be open; draft uses version/lockVersion conflict guard and Script Lock.
