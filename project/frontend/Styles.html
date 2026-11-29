@@ -434,5 +434,14 @@ html.ssrl-session-restoring #sessionRestoreView{display:flex!important}
 .advisor-group-status-empty{color:#8293a1;font-size:13px;line-height:1.6;}
 @media(max-width:760px){.advisor-group-status-card{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px;}.advisor-group-status-members{padding-top:10px;border-top:1px solid #e0e7ed;}}
 
+
+/* Password visibility control for login, registration and password-change forms */
+.password-field-wrap{position:relative;display:block;width:100%;min-width:0;}
+.password-field-wrap>input{width:100%;padding-right:52px!important;}
+.password-visibility-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:38px;height:38px;min-height:38px;padding:7px;border:0;border-radius:8px;background:transparent;color:#60788b;cursor:pointer;}
+.password-visibility-toggle:hover{background:#edf3f7;color:#17324d;}
+.password-visibility-toggle:focus-visible{outline:3px solid rgba(42,139,131,.35);outline-offset:1px;}
+.password-visibility-toggle svg{width:22px;height:22px;display:block;}
+
 </style>
 
