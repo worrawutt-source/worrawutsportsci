@@ -631,8 +631,50 @@ async function renderAdvisorAssignment(){
     }
     ibox.append(row);
   });a.append(ibox);
-  const current=el('div',{className:'notice'});current.append(el('h3',{},'สถานะอาจารย์ที่ปรึกษาทุกกลุ่ม'));
-  d.groups.forEach(x=>{const as=d.assignments.find(y=>y.GROUP_ID===x.GROUP_ID&&y.STATUS==='APPROVED');const u=as&&d.users.find(y=>y.userId===as.ADVISOR_USER_ID);current.append(el('p',{},x.GROUP_NAME+' · '+(u?u.displayName:'ยังไม่ได้กำหนด')))});a.append(current);
+  // Render advisor assignment status as distinct group cards with member roster.
+  const current=el('div',{className:'notice advisor-group-status-board'});
+  current.append(el('h3',{},'สถานะอาจารย์ที่ปรึกษาทุกกลุ่ม'));
+  const studentById=new Map((d.students||[]).map(st=>[String(st.studentId||'').trim(),st]));
+  const userById=new Map((d.users||[]).map(user=>[String(user.userId||''),user]));
+  const membersByGroup=new Map();
+  (d.members||[]).filter(m=>String(m.STATUS||'')==='ACTIVE').forEach(m=>{
+    const key=String(m.GROUP_ID||'');
+    if(!membersByGroup.has(key))membersByGroup.set(key,[]);
+    membersByGroup.get(key).push(m);
+  });
+  d.groups.forEach(group=>{
+    const assignment=d.assignments.find(x=>String(x.GROUP_ID)===String(group.GROUP_ID)&&x.STATUS==='APPROVED');
+    const advisor=assignment&&d.users.find(y=>String(y.userId)===String(assignment.ADVISOR_USER_ID));
+    const leaderId=String(group.GROUP_LEADER_USER_ID||'');
+    const memberRows=(membersByGroup.get(String(group.GROUP_ID))||[]).map(member=>{
+      const student=studentById.get(String(member.STUDENT_ID||'').trim());
+      const linkedUser=userById.get(String(member.USER_ID||''));
+      const name=String((student&&student.fullName)||(linkedUser&&linkedUser.displayName)||member.STUDENT_ID||'ไม่พบชื่อสมาชิก');
+      const isLeader=!!leaderId&&String(member.USER_ID||'')===leaderId;
+      return {name,isLeader,order:Number(member._row||0)};
+    }).sort((a,b)=>(a.isLeader===b.isLeader?0:(a.isLeader?-1:1))||(a.order-b.order));
+    const card=el('article',{className:'advisor-group-status-card'});
+    const groupInfo=el('div',{className:'advisor-group-status-main'});
+    groupInfo.append(el('strong',{},String(group.GROUP_NAME||'ไม่ระบุชื่อกลุ่ม')),
+      el('div',{className:'advisor-group-status-advisor'},'อาจารย์: '+(advisor?advisor.displayName:'ยังไม่ได้กำหนด')));
+    const roster=el('div',{className:'advisor-group-status-members'});
+    roster.append(el('div',{className:'advisor-group-status-members-label'},'สมาชิกในกลุ่ม ('+memberRows.length+')'));
+    if(memberRows.length){
+      const list=el('div',{className:'advisor-group-status-member-list'});
+      memberRows.forEach(member=>{
+        const row=el('div',{className:'advisor-group-status-member'});
+        row.append(el('span',{className:'advisor-group-status-member-name'},member.name));
+        if(member.isLeader)row.append(el('span',{className:'advisor-group-leader-badge'},'หัวหน้ากลุ่ม'));
+        list.append(row);
+      });
+      roster.append(list);
+    }else{
+      roster.append(el('div',{className:'advisor-group-status-empty'},'ยังไม่มีสมาชิก'));
+    }
+    card.append(groupInfo,roster);
+    current.append(card);
+  });
+  a.append(current);
  }catch(e){a.textContent='โหลดข้อมูลอาจารย์ที่ปรึกษาไม่สำเร็จ: '+e.message;}
 }
 async function renderMeetingAttendance(){
