@@ -417,5 +417,22 @@ html.ssrl-session-restoring #sessionRestoreView{display:flex!important}
  .welcome-actions button{flex:1;min-width:0;padding:11px 10px;font-size:14px}
 }
 
+
+/* Admin advisor assignment: group cards and member roster */
+.advisor-group-status-board{margin-top:16px;}
+.advisor-group-status-board>h3{margin:0 0 16px;}
+.advisor-group-status-card{display:grid;grid-template-columns:minmax(220px,.85fr) minmax(0,1.15fr);gap:20px;align-items:start;padding:18px 16px;margin:0 0 12px;border:1px solid #e3e9ef;border-radius:12px;background:#f3f6f9;}
+.advisor-group-status-main{min-width:0;display:grid;gap:8px;align-content:start;}
+.advisor-group-status-main>strong{color:#213f58;font-size:15px;line-height:1.5;overflow-wrap:anywhere;}
+.advisor-group-status-advisor{color:#657b8d;font-size:13px;line-height:1.65;overflow-wrap:anywhere;}
+.advisor-group-status-members{min-width:0;}
+.advisor-group-status-members-label{margin-bottom:7px;color:#718394;font-size:12px;line-height:1.5;}
+.advisor-group-status-member-list{display:grid;gap:5px;}
+.advisor-group-status-member{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0;color:#263f54;font-size:14px;line-height:1.6;}
+.advisor-group-status-member-name{min-width:0;overflow-wrap:anywhere;}
+.advisor-group-leader-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:#dceeff;color:#17639a;font-size:11px;font-weight:700;line-height:1.5;white-space:nowrap;}
+.advisor-group-status-empty{color:#8293a1;font-size:13px;line-height:1.6;}
+@media(max-width:760px){.advisor-group-status-card{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px;}.advisor-group-status-members{padding-top:10px;border-top:1px solid #e0e7ed;}}
+
 </style>
 
