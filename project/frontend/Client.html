@@ -636,6 +636,7 @@ async function renderAdvisorAssignment(){
   current.append(el('h3',{},'สถานะอาจารย์ที่ปรึกษาทุกกลุ่ม'));
   const studentById=new Map((d.students||[]).map(st=>[String(st.studentId||'').trim(),st]));
   const userById=new Map((d.users||[]).map(user=>[String(user.userId||''),user]));
+  const userByStudentId=new Map((d.users||[]).filter(user=>user.roleId==='STUDENT'&&user.studentId).map(user=>[String(user.studentId).trim(),user]));
   const membersByGroup=new Map();
   (d.members||[]).filter(m=>String(m.STATUS||'')==='ACTIVE').forEach(m=>{
     const key=String(m.GROUP_ID||'');
@@ -646,12 +647,13 @@ async function renderAdvisorAssignment(){
     const assignment=d.assignments.find(x=>String(x.GROUP_ID)===String(group.GROUP_ID)&&x.STATUS==='APPROVED');
     const advisor=assignment&&d.users.find(y=>String(y.userId)===String(assignment.ADVISOR_USER_ID));
     const leaderId=String(group.GROUP_LEADER_USER_ID||'');
-    const memberRows=(membersByGroup.get(String(group.GROUP_ID))||[]).map(member=>{
-      const student=studentById.get(String(member.STUDENT_ID||'').trim());
-      const linkedUser=userById.get(String(member.USER_ID||''));
+    const memberRows=(membersByGroup.get(String(group.GROUP_ID))||[]).map((member,index)=>{
+      const studentId=String(member.STUDENT_ID||'').trim();
+      const student=studentById.get(studentId);
+      const linkedUser=userById.get(String(member.USER_ID||''))||userByStudentId.get(studentId);
       const name=String((student&&student.fullName)||(linkedUser&&linkedUser.displayName)||member.STUDENT_ID||'ไม่พบชื่อสมาชิก');
-      const isLeader=!!leaderId&&String(member.USER_ID||'')===leaderId;
-      return {name,isLeader,order:Number(member._row||0)};
+      const isLeader=!!leaderId&&(String(member.USER_ID||'')===leaderId||String(linkedUser&&linkedUser.userId||'')===leaderId);
+      return {name,isLeader,order:index};
     }).sort((a,b)=>(a.isLeader===b.isLeader?0:(a.isLeader?-1:1))||(a.order-b.order));
     const card=el('article',{className:'advisor-group-status-card'});
     const groupInfo=el('div',{className:'advisor-group-status-main'});
