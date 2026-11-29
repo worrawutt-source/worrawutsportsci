@@ -31,6 +31,39 @@ function getSavedActiveMenu(){try{return localStorage.getItem(ACTIVE_MENU_STORAG
 function saveActiveMenu(label){try{localStorage.setItem(ACTIVE_MENU_STORAGE_KEY,String(label||''));}catch(e){}}
 function clearSavedActiveMenu(){try{localStorage.removeItem(ACTIVE_MENU_STORAGE_KEY);}catch(e){}}
 
+const PASSWORD_EYE_ICON='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+const PASSWORD_EYE_OFF_ICON='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 3 18 18M10.6 5.2A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a15.7 15.7 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.5 7 10 7a10 10 0 0 0 4.1-.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+function setupPasswordVisibilityToggles_(){
+  document.querySelectorAll('input[type="password"]').forEach(input=>{
+    if(input.dataset.passwordVisibilityReady==='true')return;
+    input.dataset.passwordVisibilityReady='true';
+    input.dataset.passwordVisibilityInput='true';
+    const wrap=document.createElement('span');
+    wrap.className='password-field-wrap';
+    input.parentNode.insertBefore(wrap,input);
+    wrap.appendChild(input);
+    const toggle=document.createElement('button');
+    toggle.type='button';
+    toggle.className='password-visibility-toggle';
+    toggle.setAttribute('data-password-toggle','');
+    toggle.setAttribute('aria-label','แสดงรหัสผ่าน');
+    toggle.setAttribute('aria-pressed','false');
+    toggle.title='แสดงรหัสผ่าน';
+    toggle.innerHTML=PASSWORD_EYE_ICON;
+    toggle.addEventListener('click',()=>{
+      const visible=input.type==='text';
+      input.type=visible?'password':'text';
+      toggle.setAttribute('aria-pressed',String(!visible));
+      toggle.setAttribute('aria-label',visible?'แสดงรหัสผ่าน':'ซ่อนรหัสผ่าน');
+      toggle.title=visible?'แสดงรหัสผ่าน':'ซ่อนรหัสผ่าน';
+      toggle.innerHTML=visible?PASSWORD_EYE_ICON:PASSWORD_EYE_OFF_ICON;
+      input.focus();
+    });
+    wrap.appendChild(toggle);
+  });
+}
+setupPasswordVisibilityToggles_();
+
 function callApi(name, ...args) {
   return new Promise((resolve,reject)=>{
     google.script.run
@@ -113,6 +146,7 @@ $('loginForm').addEventListener('submit',async e=>{
   try{
     const r=await callApi('apiLogin',{username:$('loginEmail').value.trim(),password:$('loginPassword').value});
     if(!r || r.ok !== true || !r.token) throw new Error('ระบบไม่ได้รับข้อมูลยืนยันการเข้าสู่ระบบ');
+    $('loginPassword').value='';
     sessionToken=r.token;
     storeSessionToken(sessionToken);
     await loadDashboard(r.forcePasswordChange);
@@ -156,7 +190,21 @@ $('verifyStudent').addEventListener('click',async()=>{
 });
 $('logoutBtn').addEventListener('click',async()=>{
   try{await callApi('apiLogout',sessionToken)}catch(e){}
-  sessionToken='';clearStoredSessionToken();clearSavedActiveMenu();document.documentElement.classList.remove('ssrl-session-restoring');$('appView').classList.add('hidden');$('authView').classList.remove('hidden');showMessage('ออกจากระบบแล้ว');
+  sessionToken='';clearStoredSessionToken();clearSavedActiveMenu();
+  // Clear credentials from the app's form fields on shared devices.
+  $('loginForm').reset();
+  $('registerForm').reset();
+  $('loginEmail').value='';
+  document.querySelectorAll('[data-password-visibility-input]').forEach(input=>{input.value='';input.type='password';});
+  document.querySelectorAll('[data-password-toggle]').forEach(button=>{
+    button.setAttribute('aria-pressed','false');
+    button.setAttribute('aria-label','แสดงรหัสผ่าน');
+    button.title='แสดงรหัสผ่าน';
+    button.innerHTML=PASSWORD_EYE_ICON;
+  });
+  document.documentElement.classList.remove('ssrl-session-restoring');
+  $('appView').classList.add('hidden');$('authView').classList.remove('hidden');
+  showMessage('ออกจากระบบแล้ว');
 });
 async function loadDashboard(forcePasswordChange, isSessionRestore=false){
   const requestId=++dashboardLoadRequestId;
