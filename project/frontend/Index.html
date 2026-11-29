@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#17324d">
+  <meta name="description" content="Research learning platform for course 4084901, including text-based advisor meeting records and review status.">
   <base target="_top">
   <script>
     (function(){
@@ -37,9 +38,9 @@
           <button class="tab active" data-tab="login">เข้าสู่ระบบ</button>
           <button class="tab" data-tab="register">ลงทะเบียนนักศึกษา</button>
         </div>
-        <form id="loginForm" class="form-view">
-          <label>Username หรืออีเมล<input id="loginEmail" type="text" autocomplete="username" required></label>
-          <label>รหัสผ่าน<input id="loginPassword" type="password" autocomplete="current-password" required></label>
+        <form id="loginForm" class="form-view" autocomplete="on">
+          <label>Username หรืออีเมล<input id="loginEmail" name="username" type="text" autocomplete="username" required></label>
+          <label>รหัสผ่าน<input id="loginPassword" name="password" type="password" autocomplete="current-password" required></label>
           <button class="primary" type="submit">เข้าสู่ระบบ</button>
         </form>
         <form id="registerForm" class="form-view hidden">
@@ -86,7 +87,7 @@
         </div>
       </div>
     </section>
-    <footer>SPORT SCIENCE RESEARCH LAB</footer>
+    <footer>SPORT SCIENCE RESEARCH LAB · บันทึกการเข้าพบแบบข้อความและการอนุมัติผ่านระบบ</footer>
   </main>
   <script>window.SSRL_MAGIC_SESSION = __SSRL_MAGIC_SESSION_JSON__;</script>
   <!-- SSRL_CLIENT -->
