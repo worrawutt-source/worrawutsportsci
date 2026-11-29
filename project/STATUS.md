@@ -1136,3 +1136,13 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 - `development` contains the separate Sport Nutrition Classroom project and is excluded.
 - Runtime status: GAS runtime/Spreadsheet execution, Browser TEST, regression/UAT, and TEST deployment: NOT TESTED / NOT PERFORMED. No production change.
 - Next action: create/use a separate TEST Apps Script copy for RC; preserve its existing `appsscript.json`, Script Properties, and `setup.gs`; sync the 13 numbered modules plus `code.gs`; verify TEST DB configuration before deployment; then run the R0/R1 smoke and regression matrix. Do not replace the current working deployment until TEST UAT is accepted.
+
+
+## 2026-11-29 — RC Login Password Manager correction
+
+- Source base: `release/phase2-test-rc-2026-11-27`; working branch: `fix/rc-login-password-autocomplete`.
+- Root cause confirmed in the RC-pinned `Index.html`: Login form used `autocomplete="off"`, username input used `autocomplete="off"`, and Login password used `autocomplete="new-password"`. The latter identifies a password creation field, not an existing Login credential.
+- Minimal correction in `project/frontend/Index.html`: form `autocomplete="on"`; username `name="username" autocomplete="username"`; login password `name="password" autocomplete="current-password"`. Password creation/change fields retain `autocomplete="new-password"`.
+- Updated `project/gas-source/00_AppConfigAndEntry.gs` immutable frontend pin to `e318e0ea91b7bbdf368c0ffe874e32019842234d`.
+- Static source verification: PASS; frontend pin matches the corrected Index commit; existing Client handlers still use the same input IDs. No API, schema, workflow, permission, spreadsheet, `setup.gs`, or GAS project changes.
+- GAS synchronization, deployment, Chrome runtime verification, regression, and UAT: NOT TESTED / PENDING. Production: unchanged.
