@@ -37,9 +37,9 @@
           <button class="tab active" data-tab="login">เข้าสู่ระบบ</button>
           <button class="tab" data-tab="register">ลงทะเบียนนักศึกษา</button>
         </div>
-        <form id="loginForm" class="form-view">
-          <label>Username หรืออีเมล<input id="loginEmail" type="text" autocomplete="username" required></label>
-          <label>รหัสผ่าน<input id="loginPassword" type="password" autocomplete="current-password" required></label>
+        <form id="loginForm" class="form-view" autocomplete="off">
+          <label>Username หรืออีเมล<input id="loginEmail" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+          <label>รหัสผ่าน<input id="loginPassword" type="password" autocomplete="off" required></label>
           <button class="primary" type="submit">เข้าสู่ระบบ</button>
         </form>
         <form id="registerForm" class="form-view hidden">
