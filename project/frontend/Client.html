@@ -188,10 +188,8 @@ $('verifyStudent').addEventListener('click',async()=>{
     button.disabled=false;
   }
 });
-$('logoutBtn').addEventListener('click',async()=>{
-  try{await callApi('apiLogout',sessionToken)}catch(e){}
-  sessionToken='';clearStoredSessionToken();clearSavedActiveMenu();
-  // Clear credentials from the app's form fields on shared devices.
+let logoutCompletedInPage=false;
+function clearAuthForms_(){
   $('loginForm').reset();
   $('registerForm').reset();
   $('loginEmail').value='';
@@ -202,15 +200,53 @@ $('logoutBtn').addEventListener('click',async()=>{
     button.title='แสดงรหัสผ่าน';
     button.innerHTML=PASSWORD_EYE_ICON;
   });
+}
+function showLoggedOutView_(){
   document.documentElement.classList.remove('ssrl-session-restoring');
-  $('appView').classList.add('hidden');$('authView').classList.remove('hidden');
-  showMessage('ออกจากระบบแล้ว');
+  const restore=$('sessionRestoreView');if(restore)restore.classList.add('hidden');
+  $('appView').classList.add('hidden');
+  $('authView').classList.remove('hidden');
+  clearAuthForms_();
+}
+$('logoutBtn').addEventListener('click',async()=>{
+  const tokenToRevoke=sessionToken;
+  // Lock the client immediately; invalidate in-flight dashboard loads so they cannot reopen the app.
+  sessionToken='';
+  currentDashboard=null;
+  dashboardLoadRequestId++;
+  activeMenuRequestId++;
+  menuRenderQueue=Promise.resolve();
+  clearStoredSessionToken();
+  clearSavedActiveMenu();
+  logoutCompletedInPage=true;
+  showLoggedOutView_();
+  showMessage('กำลังออกจากระบบ...');
+  try{
+    const result=await callApi('apiLogout',tokenToRevoke);
+    if(!result||result.ok!==true)throw new Error('เซิร์ฟเวอร์ยังไม่ยืนยันการออกจากระบบ');
+    // Clear once more in case a late UI action wrote credentials during logout.
+    clearStoredSessionToken();
+    clearAuthForms_();
+    showMessage('ออกจากระบบแล้ว');
+  }catch(error){
+    // Keep this browser locked even if server revocation could not be confirmed.
+    clearStoredSessionToken();
+    clearAuthForms_();
+    showMessage('ออกจากระบบจากเครื่องนี้แล้ว แต่ยังยืนยันการยกเลิก Session ที่เซิร์ฟเวอร์ไม่ได้ กรุณาปิดแท็บนี้และแจ้งผู้ดูแลระบบ',true);
+  }
+});
+window.addEventListener('pageshow',event=>{
+  if(logoutCompletedInPage&&!sessionToken){
+    clearStoredSessionToken();
+    showLoggedOutView_();
+  }
 });
 async function loadDashboard(forcePasswordChange, isSessionRestore=false){
   const requestId=++dashboardLoadRequestId;
+  const tokenAtStart=sessionToken;
   try{
-    const dashboard=await callApi('apiGetDashboard',sessionToken);
-    if(requestId!==dashboardLoadRequestId)return;
+    const dashboard=await callApi('apiGetDashboard',tokenAtStart);
+    if(requestId!==dashboardLoadRequestId||!sessionToken||sessionToken!==tokenAtStart)return;
     currentDashboard=dashboard;
     document.documentElement.classList.remove('ssrl-session-restoring');
     if(currentDashboard && currentDashboard.expiresAt) scheduleSessionExpiry(currentDashboard.expiresAt);
