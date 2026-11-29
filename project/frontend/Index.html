@@ -46,7 +46,7 @@
         <form id="registerForm" class="form-view hidden">
           <label>รหัสนักศึกษา<input id="studentId" required maxlength="20"></label>
           <label>อีเมลที่ใช้งานได้<input id="studentEmail" type="email" required></label>
-          <label>กำหนดรหัสผ่าน (อย่างน้อย 6 ตัวอักษร มีตัวอักษร ตัวเลข และอักขระพิเศษ)<input id="studentPassword" type="password" minlength="6" required></label>
+          <label>กำหนดรหัสผ่าน (อย่างน้อย 6 ตัวอักษร มีตัวอักษร ตัวเลข และอักขระพิเศษ)<input id="studentPassword" type="password" minlength="6" autocomplete="new-password" required></label>
           <button class="primary" type="submit">ส่งรหัสยืนยันอีเมล</button>
           <div class="otp-row"><label>รหัส OTP<input id="studentOtp" inputmode="numeric" maxlength="6"></label><button class="secondary" id="verifyStudent" type="button">ยืนยันและลงทะเบียน</button></div>
         </form>
