@@ -32,6 +32,19 @@
 - Static API consistency: 88 backend API definitions, 88 unique; 77 unique literal Client `callApi()` names; missing backend API = 0; duplicate API definitions = 0
 - Frontend source hashes: Client `6cb3d15cdd8ccf9960ce3f357b21dbdc469f08d3`, Index `0f5399fd256f845a1125522bd96e181e89c4a03b`, Styles `459b30c7d5946f7000ec796fa0a49d8564625174`
 
+### Logout follow-up — observed Chrome behavior (29 พฤศจิกายน 2569)
+
+- Owner reported that after testing in Google Chrome, the app still appeared usable after logout.
+- Follow-up source inspection confirmed `apiLogout` writes `REVOKED_AT` (SYS_SESSIONS column 7), and `findSession_` rejects sessions with `REVOKED_AT`; the column mapping is consistent.
+- The prior Client logout handler silently ignored `apiLogout` failures and did not invalidate in-flight `loadDashboard` requests. This could leave a stale authenticated view if a request completed after logout.
+- Corrective change in RC: logout now clears local token immediately, invalidates pending Dashboard load IDs, hides the app and clears forms before waiting for server response; it verifies the logout response and remains on Login if server revocation cannot be confirmed. A pageshow guard re-locks the view when returning from browser back-forward cache after logout.
+- Login password input now uses `autocomplete="new-password"` to discourage Chrome Password Manager autofill. Browser-managed saved credentials cannot be deleted by page JavaScript; if Chrome fills the password and the user presses Login, Chrome may be reusing a saved credential rather than restoring the app session.
+- Changed files: `project/frontend/Client.html`, `project/frontend/Index.html`, `project/gas-source/00_AppConfigAndEntry.gs` (pin only). `setup.gs` unchanged.
+- Frontend pin: `1ebf327564b7033dafb01ba850be2af1a2acc275`.
+- RC commit: `a92123c17a36d3d80f0d8b693fedc2561aa39568`.
+- Static validation: logout flow, session clearing, stale Dashboard guard, pageshow lock, and pin were inspected. Browser/GAS runtime and server revocation outcome are NOT TESTED after this correction.
+- NOT DEPLOYED. No production data changed.
+
 ### Latest change — Logout credential clearing and password visibility (29 พฤศจิกายน 2569)
 
 - Approved UI behavior requested: clear login username/email and password form values after logout; add an accessible eye toggle to show/hide password input text for login, student registration, current password, new password, and confirmation fields.
