@@ -1,7 +1,7 @@
 # SPORT SCIENCE RESEARCH LAB — Project Status & Handover
 
 > **เอกสารส่งมอบสถานะโครงการ (Living Handover Document)**  
-> ปรับปรุงล่าสุด: 27 พฤศจิกายน 2026  
+> ปรับปรุงล่าสุด: 29 พฤศจิกายน 2026  
 > Repository: `worrawutt-source/worrawutsportsci`  
 > Branch: `release/phase2-test-rc-2026-11-27` (Source Integration Candidate; not a deployment)
 
@@ -31,6 +31,18 @@
 - Frontend pinned SHA ใน RC: `d3666d978fc8f3447d67ca8edf2f59ea258d540f`
 - Static API consistency: 88 backend API definitions, 88 unique; 77 unique literal Client `callApi()` names; missing backend API = 0; duplicate API definitions = 0
 - Frontend source hashes: Client `6cb3d15cdd8ccf9960ce3f357b21dbdc469f08d3`, Index `0f5399fd256f845a1125522bd96e181e89c4a03b`, Styles `459b30c7d5946f7000ec796fa0a49d8564625174`
+
+### Latest change — Logout credential clearing and password visibility (29 พฤศจิกายน 2569)
+
+- Approved UI behavior requested: clear login username/email and password form values after logout; add an accessible eye toggle to show/hide password input text for login, student registration, current password, new password, and confirmation fields.
+- Logout continues to call existing `apiLogout`; client then clears local/session stored session token and expiry, saved menu, login/register forms, and password fields. Login form autocomplete changed to `off` to reduce browser autofill on shared devices.
+- Password visibility control is added client-side to all existing password inputs; no new API, Sheet, schema, role, or workflow.
+- Changed files: `project/frontend/Client.html`, `project/frontend/Styles.html`, `project/frontend/Index.html`, and `project/gas-source/00_AppConfigAndEntry.gs` (Frontend pin only). `setup.gs` unchanged.
+- Frontend immutable commit pin: `b4e4b6d77dd132331da9a003a58f1180d7bd68e9`.
+- RC commit after pin update: `156027c836cffc321ce0a3c774fc576fc4f176ec`.
+- Static source review: logout clears visible login fields and stored client session data; password toggle uses button controls with accessible labels and does not submit the form.
+- NOT TESTED: browser autofill behavior across Chrome/password-manager settings, live GAS logout/session revocation, visual rendering and keyboard/mobile UAT. Browser-saved passwords cannot be deleted by the web app; user must remove saved credentials from browser/password manager separately if needed.
+- NOT DEPLOYED: changes are in GitHub RC only; existing GAS has not been updated or deployed. No production data changed.
 
 ### Source review findings — Advisor / Coordinator
 
