@@ -375,7 +375,7 @@ function apiStartEmailChange(token, currentPassword, newEmail) {
   if (!verifyPassword_(current, ctx.user.PASSWORD_SALT, ctx.user.PASSWORD_HASH)) {
     throw new Error('รหัสผ่านปัจจุบันไม่ถูกต้อง');
   }
-  if (readObjectsFresh_('SYS_USERS').some(u => u.USER_ID !== userId && normalizeEmail_(u.EMAIL) === email)) {
+  if (readObjectsFresh_('SYS_USERS').some(u => u.USER_ID !== userId && (normalizeEmail_(u.EMAIL) === email || normalizeEmail_(u.USERNAME) === email))) {
     throw new Error('อีเมลนี้มีบัญชีผู้ใช้อื่นแล้ว');
   }
   const otp = issueOtp_(email, 'EMAIL_CHANGE', userId, {
@@ -423,7 +423,7 @@ function apiVerifyEmailChange(token, newEmail, otp) {
     if (!fresh) throw new Error('ไม่พบบัญชีผู้ใช้หรือบัญชีถูกระงับ');
     const oldEmail = normalizeEmail_(fresh.EMAIL);
     if (oldEmail !== normalizeEmail_(payload.oldEmail)) throw new Error('อีเมลบัญชีเปลี่ยนไปแล้ว กรุณาเริ่มคำขอใหม่');
-    if (readObjectsFresh_('SYS_USERS').some(u => u.USER_ID !== userId && normalizeEmail_(u.EMAIL) === email)) {
+    if (readObjectsFresh_('SYS_USERS').some(u => u.USER_ID !== userId && (normalizeEmail_(u.EMAIL) === email || normalizeEmail_(u.USERNAME) === email))) {
       throw new Error('อีเมลนี้มีบัญชีผู้ใช้อื่นแล้ว');
     }
     const otpFresh = readObjectsFresh_('SYS_OTP').find(r => r.OTP_ID === record.OTP_ID);
