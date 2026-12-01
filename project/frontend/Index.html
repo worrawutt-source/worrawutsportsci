@@ -38,7 +38,7 @@
           <button class="tab" data-tab="register">ลงทะเบียนนักศึกษา</button>
         </div>
         <form id="loginForm" class="form-view" autocomplete="on">
-          <label>Username หรืออีเมล<input id="loginEmail" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+          <label>รหัสนักศึกษา หรือ Email<input id="loginEmail" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
           <label>รหัสผ่าน<input id="loginPassword" name="password" type="password" autocomplete="current-password" required></label>
           <button class="primary" type="submit">เข้าสู่ระบบ</button>
         </form>
@@ -56,6 +56,7 @@
       <div class="welcome-row">
         <div><div class="eyebrow">WORKSPACE</div><h1 id="welcomeTitle">Dashboard</h1><p id="welcomeSub"></p></div>
         <div class="welcome-actions">
+          <button id="accountSettingsBtn" class="secondary" type="button">บัญชีของฉัน</button>
           <button id="changePasswordBtn" class="secondary" type="button">เปลี่ยนรหัสผ่าน</button>
           <button id="logoutBtn" class="secondary" type="button">ออกจากระบบ</button>
         </div>
@@ -73,6 +74,20 @@
           </div>
           <div id="passwordMessage" class="message" aria-live="polite" role="status"></div>
         </form>
+      </section>
+      <section id="accountSettingsPanel" class="panel hidden">
+        <h2>บัญชีของฉัน</h2>
+        <p>จัดการอีเมลสำหรับยืนยันบัญชีและรับการติดต่อ</p>
+        <div class="notice"><strong>อีเมลปัจจุบัน:</strong> <span id="currentAccountEmail">—</span></div>
+        <form id="emailChangeForm" class="form-view">
+          <label>รหัสผ่านปัจจุบันเพื่อยืนยันตัวตน<input id="emailChangeCurrentPassword" type="password" autocomplete="current-password" required></label>
+          <label>อีเมลใหม่<input id="newAccountEmail" type="email" autocomplete="email" autocapitalize="none" required></label>
+          <button id="requestEmailChangeOtpBtn" class="primary" type="submit">ส่ง OTP ไปยังอีเมลใหม่</button>
+          <label>รหัส OTP ที่ได้รับทางอีเมลใหม่<input id="emailChangeOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+          <button id="verifyEmailChangeBtn" class="secondary" type="button">ยืนยัน OTP และเปลี่ยนอีเมล</button>
+          <div id="emailChangeMessage" class="message" aria-live="polite" role="status"></div>
+        </form>
+        <p class="notice">อีเมลจะเปลี่ยนเมื่อยืนยัน OTP สำเร็จเท่านั้น รหัสนักศึกษายังคงใช้เข้าสู่ระบบได้</p>
       </section>
       <div class="dashboard-layout" id="dashboardLayout">
         <nav id="sideMenu" class="side-menu"></nav>
