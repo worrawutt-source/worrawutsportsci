@@ -60,12 +60,16 @@ function apiLogin(payload) {
   const cache = CacheService.getScriptCache();
   const attempts = Number(cache.get(key) || 0);
   if (attempts >= 8) throw new Error('เข้าสู่ระบบไม่สำเร็จหลายครั้ง กรุณารอ 15 นาที');
-  const user = readObjects_('SYS_USERS').find(u =>
-    String(u.USERNAME || '').trim().toLowerCase() === loginLower ||
-    normalizeEmail_(u.EMAIL) === loginEmail ||
-    (String(u.ROLE_ID || '').toUpperCase() === ROLE.STUDENT &&
-      String(u.STUDENT_ID || '').trim().toLowerCase() === loginLower)
+  const users = readObjects_('SYS_USERS');
+  const studentMatches = users.filter(u =>
+    String(u.ROLE_ID || '').toUpperCase() === ROLE.STUDENT &&
+    String(u.STUDENT_ID || '').trim().toLowerCase() === loginLower
   );
+  const emailMatch = users.find(u => normalizeEmail_(u.EMAIL) === loginEmail);
+  const usernameMatch = users.find(u => String(u.USERNAME || '').trim().toLowerCase() === loginLower);
+  // Prefer exact Student_ID for student login, then email, then legacy username.
+  const user = studentMatches.length === 1 ? studentMatches[0] :
+    studentMatches.length > 1 ? null : (emailMatch || usernameMatch);
   if (!user || user.STATUS !== 'ACTIVE' || !verifyPassword_(password, user.PASSWORD_SALT, user.PASSWORD_HASH)) {
     cache.put(key, String(attempts+1), 900);
     throw new Error('รหัสนักศึกษา/อีเมล หรือรหัสผ่านไม่ถูกต้อง');
