@@ -501,6 +501,73 @@ function apiChangePassword(token, currentPassword, newPassword) {
 }
 
 /**
+ * Public password-reset request for students.
+ * Matching and non-matching account details receive the same response.
+ */
+function apiStartStudentPasswordReset(studentId, email) {
+  requireDatabase_();
+  const id=String(studentId||'').trim(),address=normalizeEmail_(email);
+  const generic={ok:true,message:'หากข้อมูลตรงกับบัญชี ระบบจะส่ง OTP ไปยังอีเมลที่ลงทะเบียน',expiresInMinutes:APP.OTP_MINUTES};
+  if(!id||!address)return generic;
+  try{
+    const user=readObjectsFresh_('SYS_USERS').find(u=>
+      String(u.ROLE_ID||'').toUpperCase()===ROLE.STUDENT&&String(u.STATUS||'').toUpperCase()==='ACTIVE'&&
+      String(u.STUDENT_ID||'').trim()===id&&normalizeEmail_(u.EMAIL)===address&&
+      String(u.EMAIL_VERIFIED).toUpperCase()==='TRUE');
+    if(!user)return generic;
+    const otp=issueOtp_(address,'STUDENT_PASSWORD_RESET',user.USER_ID,{userId:user.USER_ID,studentId:id,email:address});
+    try{
+      MailApp.sendEmail({to:address,subject:'รีเซ็ตรหัสผ่าน — SPORT SCIENCE RESEARCH LAB',
+        body:'รหัส OTP สำหรับรีเซ็ตรหัสผ่านของคุณคือ '+otp+
+          '\nรหัสนี้ใช้ได้ '+APP.OTP_MINUTES+' นาที ใช้ได้ครั้งเดียว และจำกัดจำนวนครั้งในการกรอก'+
+          '\nหากคุณไม่ได้ร้องขอ กรุณาเพิกเฉยต่ออีเมลนี้'});
+      logSystem_('STUDENT_PASSWORD_RESET_OTP_SENT','USER',user.USER_ID,{},'SYSTEM');
+    }catch(mailError){
+      const failed=readObjectsFresh_('SYS_OTP').find(r=>r.PURPOSE==='STUDENT_PASSWORD_RESET'&&
+        String(r.SUBJECT_ID)===String(user.USER_ID)&&normalizeEmail_(r.EMAIL)===address&&!r.USED_AT);
+      if(failed)markOtpUsed_(failed.OTP_ID);
+      logSystem_('STUDENT_PASSWORD_RESET_OTP_FAILED','USER',user.USER_ID,{},'SYSTEM');
+    }
+  }catch(e){/* Keep account-existence, rate-limit, and mail outcomes indistinguishable. */}
+  return generic;
+}
+
+/** Complete self-service password reset after email OTP verification. */
+function apiCompleteStudentPasswordReset(studentId,email,otp,newPassword){
+  requireDatabase_();
+  const id=String(studentId||'').trim(),address=normalizeEmail_(email),code=String(otp||'').trim(),next=String(newPassword||'');
+  if(!id||!address||!code||!next)throw new Error('กรุณากรอกข้อมูลให้ครบทุกช่อง');
+  validateEmail_(address);validatePassword_(next);
+  const record=verifyOtp_(address,'STUDENT_PASSWORD_RESET',code),payload=JSON.parse(String(record.PAYLOAD_JSON||'{}'));
+  const userId=String(record.SUBJECT_ID||'');
+  if(!userId||String(payload.userId||'')!==userId||String(payload.studentId||'')!==id||normalizeEmail_(payload.email)!==address)
+    throw new Error('OTP ไม่ถูกต้องหรือไม่ตรงกับข้อมูลที่ร้องขอ');
+  const lock=LockService.getScriptLock();lock.waitLock(60000);
+  try{
+    const user=readObjectsFresh_('SYS_USERS').find(u=>u.USER_ID===userId&&u.STATUS==='ACTIVE'&&String(u.ROLE_ID||'').toUpperCase()===ROLE.STUDENT);
+    if(!user||String(user.STUDENT_ID||'').trim()!==id||normalizeEmail_(user.EMAIL)!==address||String(user.EMAIL_VERIFIED).toUpperCase()!=='TRUE')
+      throw new Error('OTP ไม่ถูกต้องหรือหมดอายุ กรุณาขอรหัสใหม่');
+    const freshOtp=readObjectsFresh_('SYS_OTP').find(r=>r.OTP_ID===record.OTP_ID);
+    if(!freshOtp||freshOtp.USED_AT||new Date(freshOtp.EXPIRES_AT)<new Date()||Number(freshOtp.ATTEMPTS)>=APP.OTP_MAX_ATTEMPTS)
+      throw new Error('OTP ไม่ถูกต้องหรือหมดอายุ กรุณาขอรหัสใหม่');
+    const salt=Utilities.getUuid()+Utilities.getUuid(),hash=hashPassword_(next,salt);
+    const userSheet=sheet_('SYS_USERS'),headers=SCHEMA.SYS_USERS,col=name=>headers.indexOf(name)+1;
+    userSheet.getRange(user._row,col('PASSWORD_SALT')).setValue(salt);
+    userSheet.getRange(user._row,col('PASSWORD_HASH')).setValue(hash);
+    userSheet.getRange(user._row,col('UPDATED_AT')).setValue(new Date());
+    userSheet.getRange(user._row,col('PASSWORD_CHANGE_REQUIRED')).setValue(false);
+    const sessions=readObjectsFresh_('SYS_SESSIONS').filter(s=>String(s.USER_ID)===userId&&!s.REVOKED_AT);
+    const sessionSheet=sheet_('SYS_SESSIONS');sessions.forEach(s=>sessionSheet.getRange(s._row,7).setValue(new Date()));
+    markOtpUsed_(record.OTP_ID);SpreadsheetApp.flush();
+    const saved=readObjectsFresh_('SYS_USERS').find(u=>u.USER_ID===userId);
+    if(!saved||saved.PASSWORD_SALT!==salt||!verifyPassword_(next,saved.PASSWORD_SALT,saved.PASSWORD_HASH))
+      throw new Error('ระบบตรวจสอบการบันทึกรหัสผ่านไม่ผ่าน กรุณาลองใหม่');
+    logSystem_('STUDENT_PASSWORD_RESET_COMPLETED','USER',userId,{revokedSessions:sessions.length},'SYSTEM');
+    return {ok:true,message:'รีเซ็ตรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่'};
+  }finally{lock.releaseLock();}
+}
+
+/**
  * Admin-only password reset. Sets temporary password 123456 and forces change at next login.
  * Revoke all active sessions for the target account.
  */
