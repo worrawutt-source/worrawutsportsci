@@ -1679,6 +1679,15 @@ if(accountSettingsShortcut) accountSettingsShortcut.addEventListener('click',()=
     panel.scrollIntoView({behavior:'smooth',block:'center'});
   }
 });
+const accountOpenPasswordBtn=$('accountOpenPasswordBtn');
+if(accountOpenPasswordBtn) accountOpenPasswordBtn.addEventListener('click',()=>{
+  $('accountSettingsPanel').classList.add('hidden');
+  $('passwordChangePanel').classList.remove('hidden');
+  $('passwordChangeTitle').textContent='เปลี่ยนรหัสผ่าน';
+  $('passwordChangeNotice').textContent='กรอกรหัสผ่านปัจจุบันและกำหนดรหัสผ่านใหม่';
+  $('cancelPasswordChangeBtn').classList.remove('hidden');
+  $('passwordChangePanel').scrollIntoView({behavior:'smooth',block:'center'});
+});
 const changePasswordShortcut=$('changePasswordBtn');
 if(changePasswordShortcut) changePasswordShortcut.addEventListener('click',()=>{
   $('passwordChangePanel').classList.remove('hidden');
