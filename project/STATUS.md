@@ -1159,3 +1159,15 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 - Static validation: PASS — all 14 GAS modules and Client.js parse; 90 backend API definitions are unique; 79 unique literal Client `callApi()` names checked with missing API references = 0; duplicate API definitions = 0; no duplicate Index element IDs; pinned Index/Client blob hashes match the exact frontend commit; email-change checks include current-password reauthentication, OTP, duplicate alias prevention, and audit logging. `setup.gs` SHA remains unchanged.
 - NOT TESTED: GAS runtime/Spreadsheet writes, actual MailApp delivery, OTP end-to-end, duplicate/concurrent email-change behavior in runtime, Chrome/browser rendering, regression, performance, and TEST/UAT.
 - NOT SYNCED to the existing GAS and NOT DEPLOYED. No Production data changed. Do not copy/deploy until PR review and TEST/UAT approval.
+
+
+## 2026-12-01 — Student self-service password reset (TEST feature branch)
+
+- Implemented on `feature/student-login-id-account-management` / PR #6.
+- Student login page includes “ลืมรหัสผ่าน?” with Student ID, registered email, OTP, new password, and confirmation.
+- Added `apiStartStudentPasswordReset(studentId,email)`: only active, email-verified STUDENT accounts matching Student ID and registered email receive OTP. Response is generic to reduce account enumeration. Reuses existing `SYS_OTP`, OTP expiry/attempt limits, one-time use, and 60-second request throttle.
+- Added `apiCompleteStudentPasswordReset(studentId,email,otp,newPassword)`: validates OTP payload/account, stores a new salted hash, clears forced-change flag, consumes OTP, revokes active sessions, verifies password read-back, and audits the reset.
+- Frontend immutable commit: `c8c5fc5736772e08263feae49bcca31c26a6686e`; `00_AppConfigAndEntry.gs` pin updated to this SHA.
+- Changed files: `project/gas-source/10_AuthAndUserAdministration.gs`, `project/frontend/Index.html`, `project/frontend/Client.html`, `project/gas-source/00_AppConfigAndEntry.gs`, `project/STATUS.md`.
+- No schema/sheet/migration change. `setup.gs` unchanged. No GAS sync, deployment, or Production data change.
+- Static V8 parse of changed GAS module and Client script: PASS; API definition/call consistency and duplicate HTML IDs: PASS. Apps Script runtime, MailApp, OTP end-to-end, concurrency/rate-limit, browser regression, performance, and UAT: NOT TESTED.
