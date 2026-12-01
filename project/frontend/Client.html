@@ -135,9 +135,56 @@ function switchAuthTab(tabName, message=''){
   if(!['login','register'].includes(tabName))tabName='login';
   document.querySelectorAll('.tab').forEach(btn=>btn.classList.toggle('active',btn.dataset.tab===tabName));
   ['login','register'].forEach(k=>$(k+'Form').classList.toggle('hidden',k!==tabName));
+  if($('resetPasswordForm'))$('resetPasswordForm').classList.add('hidden');
   showMessage(message);
 }
 document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>switchAuthTab(btn.dataset.tab)));
+const forgotPasswordBtn=$('forgotPasswordBtn');
+const resetPasswordForm=$('resetPasswordForm');
+function showPasswordResetForm_(){
+  $('loginForm').classList.add('hidden');$('registerForm').classList.add('hidden');
+  document.querySelectorAll('.tab').forEach(btn=>btn.classList.remove('active'));
+  resetPasswordForm.classList.remove('hidden');
+  showMessage('กรอกรหัสนักศึกษาและอีเมลที่ลงทะเบียนเพื่อขอ OTP');
+}
+function returnToLoginFromReset_(message=''){
+  resetPasswordForm.classList.add('hidden');switchAuthTab('login',message);
+}
+if(forgotPasswordBtn)forgotPasswordBtn.addEventListener('click',showPasswordResetForm_);
+const backToLoginFromResetBtn=$('backToLoginFromResetBtn');
+if(backToLoginFromResetBtn)backToLoginFromResetBtn.addEventListener('click',()=>{resetPasswordForm.reset();returnToLoginFromReset_();});
+const requestPasswordResetOtpBtn=$('requestPasswordResetOtpBtn');
+if(requestPasswordResetOtpBtn)requestPasswordResetOtpBtn.addEventListener('click',async()=>{
+  const studentId=$('resetStudentId').value.trim(),email=$('resetAccountEmail').value.trim().toLowerCase();
+  if(!studentId||!email){showMessage('กรุณากรอกรหัสนักศึกษาและอีเมลที่ลงทะเบียน',true);return;}
+  requestPasswordResetOtpBtn.disabled=true;const oldText=requestPasswordResetOtpBtn.textContent;
+  requestPasswordResetOtpBtn.textContent='กำลังดำเนินการ...';
+  try{
+    const result=await callApi('apiStartStudentPasswordReset',studentId,email);
+    showMessage((result&&result.message)||'หากข้อมูลตรงกับบัญชี ระบบจะส่ง OTP ไปยังอีเมลที่ลงทะเบียน');
+    $('resetPasswordOtp').focus();
+  }catch(err){showMessage('หากข้อมูลตรงกับบัญชี ระบบจะส่ง OTP ไปยังอีเมลที่ลงทะเบียน');}
+  finally{requestPasswordResetOtpBtn.disabled=false;requestPasswordResetOtpBtn.textContent=oldText;}
+});
+if(resetPasswordForm)resetPasswordForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const studentId=$('resetStudentId').value.trim(),email=$('resetAccountEmail').value.trim().toLowerCase();
+  const otp=$('resetPasswordOtp').value.trim(),next=$('resetNewPassword').value,confirmValue=$('resetConfirmPassword').value;
+  if(!studentId||!email||!otp||!next||!confirmValue){showMessage('กรุณากรอกข้อมูลให้ครบทุกช่อง',true);return;}
+  if(next.length<6||!/\p{L}/u.test(next)||!/[0-9]/.test(next)||!/[^\p{L}0-9]/u.test(next)){
+    showMessage('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร และประกอบด้วยตัวอักษร ตัวเลข และอักขระพิเศษ',true);return;
+  }
+  if(next!==confirmValue){showMessage('รหัสผ่านใหม่ไม่ตรงกัน',true);return;}
+  setBusy(resetPasswordForm,true);showMessage('กำลังตรวจสอบ OTP และบันทึกรหัสผ่านใหม่...');
+  try{
+    const result=await callApi('apiCompleteStudentPasswordReset',studentId,email,otp,next);
+    if(!result||result.ok!==true)throw new Error((result&&result.message)||'ระบบยังไม่ยืนยันการรีเซ็ตรหัสผ่าน');
+    resetPasswordForm.reset();$('loginEmail').value=studentId;$('loginPassword').value='';
+    returnToLoginFromReset_(result.message||'รีเซ็ตรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่');
+    $('loginPassword').focus();
+  }catch(err){showMessage('รีเซ็ตรหัสผ่านไม่สำเร็จ: '+(err.message||String(err)),true);}
+  finally{setBusy(resetPasswordForm,false);}
+});
 $('loginForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const form = e.currentTarget; // Capture before await; event.currentTarget becomes null after dispatch.
@@ -192,6 +239,10 @@ let logoutCompletedInPage=false;
 function clearAuthForms_(){
   $('loginForm').reset();
   $('registerForm').reset();
+  if($('resetPasswordForm')){$('resetPasswordForm').reset();$('resetPasswordForm').classList.add('hidden');}
+  if($('emailChangeForm')) $('emailChangeForm').reset();
+  if($('accountSettingsPanel')) $('accountSettingsPanel').classList.add('hidden');
+  if($('emailChangeMessage')) {$('emailChangeMessage').textContent='';$('emailChangeMessage').className='message';}
   $('loginEmail').value='';
   document.querySelectorAll('[data-password-visibility-input]').forEach(input=>{input.value='';input.type='password';});
   document.querySelectorAll('[data-password-toggle]').forEach(button=>{
@@ -255,6 +306,9 @@ async function loadDashboard(forcePasswordChange, isSessionRestore=false){
     $('passwordChangePanel').classList.toggle('hidden',!mustChange);
     $('dashboardLayout').classList.toggle('hidden',mustChange);
     if ($('changePasswordBtn')) $('changePasswordBtn').classList.toggle('hidden',mustChange);
+    if ($('accountSettingsBtn')) $('accountSettingsBtn').classList.toggle('hidden',mustChange || String(currentDashboard.user.roleId||'').toUpperCase()!=='STUDENT');
+    if ($('accountSettingsPanel')) $('accountSettingsPanel').classList.add('hidden');
+    if ($('currentAccountEmail')) $('currentAccountEmail').textContent=currentDashboard.user.email||'—';
     if ($('cancelPasswordChangeBtn')) $('cancelPasswordChangeBtn').classList.toggle('hidden',mustChange);
     $('passwordChangeTitle').textContent = mustChange ? 'ต้องเปลี่ยนรหัสผ่านก่อนใช้งาน' : 'เปลี่ยนรหัสผ่าน';
     $('passwordChangeNotice').textContent = mustChange ? 'บัญชีนี้ใช้รหัสผ่านชั่วคราว กรุณากำหนดรหัสผ่านใหม่ก่อนเข้าสู่ระบบส่วนอื่น' : 'สามารถเปลี่ยนรหัสผ่านได้จากส่วนนี้';
@@ -1664,6 +1718,24 @@ async function renderStudentWorkspace(){
 }
 
 // Password panel supports both forced first-login change and voluntary change from Dashboard.
+const accountSettingsShortcut=$('accountSettingsBtn');
+if(accountSettingsShortcut) accountSettingsShortcut.addEventListener('click',()=>{
+  const panel=$('accountSettingsPanel');
+  panel.classList.toggle('hidden');
+  if(!panel.classList.contains('hidden')){
+    $('currentAccountEmail').textContent=(currentDashboard&&currentDashboard.user&&currentDashboard.user.email)||'—';
+    panel.scrollIntoView({behavior:'smooth',block:'center'});
+  }
+});
+const accountOpenPasswordBtn=$('accountOpenPasswordBtn');
+if(accountOpenPasswordBtn) accountOpenPasswordBtn.addEventListener('click',()=>{
+  $('accountSettingsPanel').classList.add('hidden');
+  $('passwordChangePanel').classList.remove('hidden');
+  $('passwordChangeTitle').textContent='เปลี่ยนรหัสผ่าน';
+  $('passwordChangeNotice').textContent='กรอกรหัสผ่านปัจจุบันและกำหนดรหัสผ่านใหม่';
+  $('cancelPasswordChangeBtn').classList.remove('hidden');
+  $('passwordChangePanel').scrollIntoView({behavior:'smooth',block:'center'});
+});
 const changePasswordShortcut=$('changePasswordBtn');
 if(changePasswordShortcut) changePasswordShortcut.addEventListener('click',()=>{
   $('passwordChangePanel').classList.remove('hidden');
@@ -1696,7 +1768,10 @@ async function submitPasswordChange(event){
       const fresh=await callApi('apiGetDashboard',sessionToken);
       if(fresh.forcePasswordChange===true)throw new Error('บัญชียังมีสถานะบังคับเปลี่ยนรหัสผ่าน');
       currentDashboard=fresh;$('passwordChangePanel').classList.add('hidden');$('dashboardLayout').classList.remove('hidden');
-      $('changePasswordBtn').classList.remove('hidden');renderDashboard(fresh);
+      $('changePasswordBtn').classList.remove('hidden');
+      if($('accountSettingsBtn')) $('accountSettingsBtn').classList.toggle('hidden',String(fresh.user.roleId||'').toUpperCase()!=='STUDENT');
+      if($('currentAccountEmail')) $('currentAccountEmail').textContent=fresh.user.email||'—';
+      renderDashboard(fresh);
       showOperationStatus('สำเร็จ: เปลี่ยนรหัสผ่านและเปิด Dashboard แล้ว');
     }catch(refreshErr){
       msg.textContent='บันทึกรหัสผ่านสำเร็จ แต่โหลด Dashboard ไม่สำเร็จ: '+refreshErr.message+' กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่ด้วยรหัสผ่านใหม่';
@@ -1705,6 +1780,43 @@ async function submitPasswordChange(event){
   }catch(err){msg.textContent='บันทึกรหัสผ่านไม่สำเร็จ: '+err.message;msg.className='message error';showOperationStatus('ไม่สำเร็จ: '+err.message,true);}
   finally{setBusy(form,false);btn.textContent='บันทึกรหัสผ่านใหม่';}
 }
+const emailChangeForm=$('emailChangeForm');
+if(emailChangeForm) emailChangeForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,button=$('requestEmailChangeOtpBtn'),msg=$('emailChangeMessage');
+  const current=$('emailChangeCurrentPassword').value;
+  const email=$('newAccountEmail').value.trim().toLowerCase();
+  msg.textContent='';msg.className='message';
+  if(!current||!email){msg.textContent='กรุณากรอกรหัสผ่านปัจจุบันและอีเมลใหม่';msg.className='message error';return;}
+  setBusy(form,true);button.textContent='กำลังส่ง OTP...';
+  try{
+    const result=await callApi('apiStartEmailChange',sessionToken,current,email);
+    if(!result||result.ok!==true)throw new Error((result&&result.message)||'เซิร์ฟเวอร์ยังไม่ยืนยันการส่ง OTP');
+    msg.textContent=result.message||'ส่ง OTP แล้ว';msg.className='message success';
+    $('emailChangeOtp').focus();
+  }catch(err){msg.textContent='ส่ง OTP ไม่สำเร็จ: '+err.message;msg.className='message error';}
+  finally{setBusy(form,false);button.textContent='ส่ง OTP ไปยังอีเมลใหม่';}
+});
+const verifyEmailChangeBtn=$('verifyEmailChangeBtn');
+if(verifyEmailChangeBtn) verifyEmailChangeBtn.addEventListener('click',async()=>{
+  const button=verifyEmailChangeBtn,msg=$('emailChangeMessage');
+  const email=$('newAccountEmail').value.trim().toLowerCase(),otp=$('emailChangeOtp').value.trim();
+  msg.textContent='';msg.className='message';
+  if(!email||!otp){msg.textContent='กรุณากรอกอีเมลใหม่และ OTP';msg.className='message error';return;}
+  button.disabled=true;button.textContent='กำลังยืนยัน...';
+  try{
+    const result=await callApi('apiVerifyEmailChange',sessionToken,email,otp);
+    if(!result||result.ok!==true||!result.email)throw new Error((result&&result.message)||'เซิร์ฟเวอร์ยังไม่ยืนยันการเปลี่ยนอีเมล');
+    if(currentDashboard&&currentDashboard.user)currentDashboard.user.email=result.email;
+    $('currentAccountEmail').textContent=result.email;
+    $('emailChangeCurrentPassword').value='';
+    $('emailChangeOtp').value='';
+    $('newAccountEmail').value='';
+    msg.textContent=result.message||'เปลี่ยนอีเมลสำเร็จ';msg.className='message success';
+    showOperationStatus('เปลี่ยนอีเมลและยืนยันอีเมลใหม่สำเร็จ');
+  }catch(err){msg.textContent='เปลี่ยนอีเมลไม่สำเร็จ: '+err.message;msg.className='message error';showOperationStatus('เปลี่ยนอีเมลไม่สำเร็จ: '+err.message,true);}
+  finally{button.disabled=false;button.textContent='ยืนยัน OTP และเปลี่ยนอีเมล';}
+});
 const passwordChangeForm=$('passwordChangeForm');
 if(passwordChangeForm)passwordChangeForm.addEventListener('submit',submitPasswordChange);
 if(window.SSRL_MAGIC_SESSION){sessionToken=window.SSRL_MAGIC_SESSION;storeSessionToken(sessionToken);loadDashboard(undefined,true);}

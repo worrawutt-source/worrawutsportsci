@@ -1136,3 +1136,38 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 - `development` contains the separate Sport Nutrition Classroom project and is excluded.
 - Runtime status: GAS runtime/Spreadsheet execution, Browser TEST, regression/UAT, and TEST deployment: NOT TESTED / NOT PERFORMED. No production change.
 - Next action: create/use a separate TEST Apps Script copy for RC; preserve its existing `appsscript.json`, Script Properties, and `setup.gs`; sync the 13 numbered modules plus `code.gs`; verify TEST DB configuration before deployment; then run the R0/R1 smoke and regression matrix. Do not replace the current working deployment until TEST UAT is accepted.
+
+
+## 2026-11-29 — RC Login Password Manager correction
+
+- Source base: `release/phase2-test-rc-2026-11-27`; working branch: `fix/rc-login-password-autocomplete`.
+- Root cause confirmed in the RC-pinned `Index.html`: Login form used `autocomplete="off"`, username input used `autocomplete="off"`, and Login password used `autocomplete="new-password"`. The latter identifies a password creation field, not an existing Login credential.
+- Minimal correction in `project/frontend/Index.html`: form `autocomplete="on"`; username `name="username" autocomplete="username"`; login password `name="password" autocomplete="current-password"`. Password creation/change fields retain `autocomplete="new-password"`.
+- Updated `project/gas-source/00_AppConfigAndEntry.gs` immutable frontend pin to `e318e0ea91b7bbdf368c0ffe874e32019842234d`.
+- Static source verification: PASS; frontend pin matches the corrected Index commit; existing Client handlers still use the same input IDs. No API, schema, workflow, permission, spreadsheet, `setup.gs`, or GAS project changes.
+- GAS synchronization, deployment, Chrome runtime verification, regression, and UAT: NOT TESTED / PENDING. Production: unchanged.
+
+
+## 2026-12-01 — Student ID Login and Student Account Settings (TEST feature branch)
+
+- Working branch: `feature/student-login-id-account-management`; based on the corrected Login Password Manager branch head `42c2a98aa91f03272d5f1d41f7da117179f47c76` so the current-password autocomplete correction is retained.
+- Login now checks an exact `STUDENT_ID` for STUDENT accounts, then email, then the legacy username. Student ID matching is role-scoped; non-student account login remains username/email. Existing password hash and login rate-limit behavior are retained.
+- Added `apiStartEmailChange(token,currentPassword,newEmail)` and `apiVerifyEmailChange(token,newEmail,otp)` for STUDENT accounts. Email change requires the current password, sends OTP to the new address, verifies OTP before changing `SYS_USERS.EMAIL`, checks duplicate email/username aliases, updates `USERNAME` when it was the old email alias, marks the new email verified, and writes audit events. Verification reuses one fresh user snapshot for identity and duplicate checks, then performs a read-back check after the update.
+- Reused the existing `apiChangePassword` backend and password-change UI. Added a Student “บัญชีของฉัน” panel for email change and a shortcut to the existing password-change panel.
+- Changed files: `project/gas-source/10_AuthAndUserAdministration.gs`, `project/frontend/Index.html`, `project/frontend/Client.html`, and `project/gas-source/00_AppConfigAndEntry.gs` (immutable frontend pin only). No new sheet, schema, migration, or change to `setup.gs`; setup SHA remains `299203df5478e0a220c7dda6c2b57f7df7c4ca23`.
+- Frontend immutable commit: `d296d3bfb844298d967f0b6217667a8134a56140`; loader pin in `00_AppConfigAndEntry.gs` matches this commit. Frontend line endings were preserved as CRLF to keep the PR diff minimal.
+- Static validation: PASS — all 14 GAS modules and Client.js parse; 90 backend API definitions are unique; 79 unique literal Client `callApi()` names checked with missing API references = 0; duplicate API definitions = 0; no duplicate Index element IDs; pinned Index/Client blob hashes match the exact frontend commit; email-change checks include current-password reauthentication, OTP, duplicate alias prevention, and audit logging. `setup.gs` SHA remains unchanged.
+- NOT TESTED: GAS runtime/Spreadsheet writes, actual MailApp delivery, OTP end-to-end, duplicate/concurrent email-change behavior in runtime, Chrome/browser rendering, regression, performance, and TEST/UAT.
+- NOT SYNCED to the existing GAS and NOT DEPLOYED. No Production data changed. Do not copy/deploy until PR review and TEST/UAT approval.
+
+
+## 2026-12-01 — Student self-service password reset (TEST feature branch)
+
+- Implemented on `feature/student-login-id-account-management` / PR #6.
+- Student login page includes “ลืมรหัสผ่าน?” with Student ID, registered email, OTP, new password, and confirmation.
+- Added `apiStartStudentPasswordReset(studentId,email)`: only active, email-verified STUDENT accounts matching Student ID and registered email receive OTP. Response is generic to reduce account enumeration. Reuses existing `SYS_OTP`, OTP expiry/attempt limits, one-time use, and 60-second request throttle.
+- Added `apiCompleteStudentPasswordReset(studentId,email,otp,newPassword)`: validates OTP payload/account, stores a new salted hash, clears forced-change flag, consumes OTP, revokes active sessions, verifies password read-back, and audits the reset.
+- Frontend immutable commit: `55063ee6cf4714df3a3fdfa1cd983dae7bdfba7a`; `00_AppConfigAndEntry.gs` pin updated to this SHA.
+- Changed files: `project/gas-source/10_AuthAndUserAdministration.gs`, `project/frontend/Index.html`, `project/frontend/Client.html`, `project/gas-source/00_AppConfigAndEntry.gs`, `project/STATUS.md`.
+- No schema/sheet/migration change. `setup.gs` unchanged. No GAS sync, deployment, or Production data change.
+- Static V8 parse of changed GAS module and Client script: PASS; API definition/call consistency and duplicate HTML IDs: PASS. Apps Script runtime, MailApp, OTP end-to-end, concurrency/rate-limit, browser regression, performance, and UAT: NOT TESTED.

@@ -53,18 +53,26 @@ function apiLogin(payload) {
   payload = payload || {};
   const loginId = String(payload.username || payload.email || '').trim();
   const password = String(payload.password || '');
-  if (!loginId) throw new Error('กรุณากรอก Username หรืออีเมล');
-  const key = 'LOGIN_' + digestHex_(loginId.toLowerCase());
+  if (!loginId) throw new Error('กรุณากรอกรหัสนักศึกษา หรือ Email');
+  const loginLower = loginId.toLowerCase();
+  const loginEmail = normalizeEmail_(loginId);
+  const key = 'LOGIN_' + digestHex_(loginLower);
   const cache = CacheService.getScriptCache();
   const attempts = Number(cache.get(key) || 0);
   if (attempts >= 8) throw new Error('เข้าสู่ระบบไม่สำเร็จหลายครั้ง กรุณารอ 15 นาที');
-  const user = readObjects_('SYS_USERS').find(u =>
-    String(u.USERNAME || '').toLowerCase() === loginId.toLowerCase() ||
-    (u.EMAIL && normalizeEmail_(u.EMAIL) === normalizeEmail_(loginId))
+  const users = readObjects_('SYS_USERS');
+  const studentMatches = users.filter(u =>
+    String(u.ROLE_ID || '').toUpperCase() === ROLE.STUDENT &&
+    String(u.STUDENT_ID || '').trim().toLowerCase() === loginLower
   );
+  const emailMatch = users.find(u => normalizeEmail_(u.EMAIL) === loginEmail);
+  const usernameMatch = users.find(u => String(u.USERNAME || '').trim().toLowerCase() === loginLower);
+  // Prefer exact Student_ID for student login, then email, then legacy username.
+  const user = studentMatches.length === 1 ? studentMatches[0] :
+    studentMatches.length > 1 ? null : (emailMatch || usernameMatch);
   if (!user || user.STATUS !== 'ACTIVE' || !verifyPassword_(password, user.PASSWORD_SALT, user.PASSWORD_HASH)) {
     cache.put(key, String(attempts+1), 900);
-    throw new Error('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+    throw new Error('รหัสนักศึกษา/อีเมล หรือรหัสผ่านไม่ถูกต้อง');
   }
   cache.remove(key);
   if (String(user.EMAIL_VERIFIED).toUpperCase() !== 'TRUE') throw new Error('บัญชียังไม่ได้ยืนยันอีเมล');
@@ -75,7 +83,10 @@ function apiLogin(payload) {
   const sh = sheet_('SYS_SESSIONS');
   sh.appendRow([sessionId,user.USER_ID,tokenHash_(token),now,expires,now,'','']);
   updateUserLastLogin_(user.USER_ID);
-  logSystem_('LOGIN_SUCCESS','USER',user.USER_ID,{},user.USER_ID);
+  logSystem_('LOGIN_SUCCESS','USER',user.USER_ID,{loginMethod:
+    String(user.ROLE_ID || '').toUpperCase() === ROLE.STUDENT &&
+    String(user.STUDENT_ID || '').trim().toLowerCase() === loginLower ? 'STUDENT_ID' :
+    normalizeEmail_(user.EMAIL) === loginEmail ? 'EMAIL' : 'USERNAME'},user.USER_ID);
   return {
     ok:true, token:token, expiresAt:expires.toISOString(),
     forcePasswordChange: String(user.PASSWORD_CHANGE_REQUIRED).toUpperCase() === 'TRUE',
@@ -348,6 +359,103 @@ function apiVerifyInvitedRegistration(payload) {
 /**
  * User changes own password. A temporary/reset password must be replaced before normal use.
  */
+/**
+ * Student requests an email change. Current password is re-verified before sending OTP.
+ * The account email is not changed until apiVerifyEmailChange succeeds.
+ */
+function apiStartEmailChange(token, currentPassword, newEmail) {
+  const ctx = requireSession_(token, [ROLE.STUDENT]);
+  const userId = ctx.user.USER_ID;
+  const current = String(currentPassword || '');
+  const email = normalizeEmail_(newEmail);
+  if (!current || !email) throw new Error('กรุณากรอกรหัสผ่านปัจจุบันและอีเมลใหม่');
+  validateEmail_(email);
+  const oldEmail = normalizeEmail_(ctx.user.EMAIL);
+  if (email === oldEmail) throw new Error('อีเมลใหม่ต้องแตกต่างจากอีเมลปัจจุบัน');
+  if (!verifyPassword_(current, ctx.user.PASSWORD_SALT, ctx.user.PASSWORD_HASH)) {
+    throw new Error('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+  }
+  if (readObjectsFresh_('SYS_USERS').some(u => u.USER_ID !== userId && (normalizeEmail_(u.EMAIL) === email || normalizeEmail_(u.USERNAME) === email))) {
+    throw new Error('อีเมลนี้มีบัญชีผู้ใช้อื่นแล้ว');
+  }
+  const otp = issueOtp_(email, 'EMAIL_CHANGE', userId, {
+    userId:userId, oldEmail:oldEmail
+  });
+  try {
+    MailApp.sendEmail({
+      to:email,
+      subject:'ยืนยันการเปลี่ยนอีเมล — SPORT SCIENCE RESEARCH LAB',
+      body:'รหัส OTP สำหรับยืนยันอีเมลใหม่ของคุณคือ ' + otp +
+        '\\nรหัสนี้ใช้ได้ ' + APP.OTP_MINUTES + ' นาที และใช้ได้ครั้งเดียว\\n' +
+        'หากคุณไม่ได้ดำเนินการ กรุณาเพิกเฉยต่ออีเมลนี้'
+    });
+  } catch (mailError) {
+    const failed = readObjectsFresh_('SYS_OTP').find(r =>
+      normalizeEmail_(r.EMAIL) === email && r.PURPOSE === 'EMAIL_CHANGE' &&
+      String(r.SUBJECT_ID) === String(userId) && !r.USED_AT
+    );
+    if (failed) markOtpUsed_(failed.OTP_ID);
+    logSystem_('EMAIL_CHANGE_OTP_FAILED','USER',userId,{newEmail:email},userId);
+    throw new Error('ส่ง OTP ไปยังอีเมลใหม่ไม่สำเร็จ กรุณาลองอีกครั้งภายหลัง');
+  }
+  logSystem_('EMAIL_CHANGE_OTP_SENT','USER',userId,{newEmail:email},userId);
+  return {ok:true,message:'ส่ง OTP ไปยังอีเมลใหม่แล้ว กรุณาตรวจสอบกล่องจดหมายและ Spam',expiresInMinutes:APP.OTP_MINUTES};
+}
+
+/** Verify new-email OTP and atomically update the student's email and email-based username. */
+function apiVerifyEmailChange(token, newEmail, otp) {
+  const ctx = requireSession_(token, [ROLE.STUDENT]);
+  const userId = ctx.user.USER_ID;
+  const email = normalizeEmail_(newEmail);
+  const code = String(otp || '').trim();
+  validateEmail_(email);
+  if (!code) throw new Error('กรุณากรอกรหัส OTP');
+  const record = verifyOtp_(email, 'EMAIL_CHANGE', code);
+  const payload = JSON.parse(String(record.PAYLOAD_JSON || '{}'));
+  if (String(record.SUBJECT_ID) !== String(userId) || String(payload.userId || '') !== String(userId)) {
+    throw new Error('OTP นี้ไม่ตรงกับบัญชีที่เข้าสู่ระบบ');
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(60000);
+  try {
+    const users = readObjectsFresh_('SYS_USERS');
+    const fresh = users.find(u => u.USER_ID === userId && u.STATUS === 'ACTIVE');
+    if (!fresh) throw new Error('ไม่พบบัญชีผู้ใช้หรือบัญชีถูกระงับ');
+    const oldEmail = normalizeEmail_(fresh.EMAIL);
+    if (oldEmail !== normalizeEmail_(payload.oldEmail)) throw new Error('อีเมลบัญชีเปลี่ยนไปแล้ว กรุณาเริ่มคำขอใหม่');
+    if (users.some(u => u.USER_ID !== userId && (normalizeEmail_(u.EMAIL) === email || normalizeEmail_(u.USERNAME) === email))) {
+      throw new Error('อีเมลนี้มีบัญชีผู้ใช้อื่นแล้ว');
+    }
+    const otpFresh = readObjectsFresh_('SYS_OTP').find(r => r.OTP_ID === record.OTP_ID);
+    if (!otpFresh || otpFresh.USED_AT || new Date(otpFresh.EXPIRES_AT) < new Date()) {
+      throw new Error('OTP นี้ถูกใช้แล้วหรือหมดอายุ กรุณาขอรหัสใหม่');
+    }
+
+    const headers = SCHEMA.SYS_USERS;
+    const col = name => headers.indexOf(name) + 1;
+    const userSheet = sheet_('SYS_USERS');
+    userSheet.getRange(fresh._row, col('EMAIL')).setValue(email);
+    if (normalizeEmail_(fresh.USERNAME) === oldEmail) {
+      userSheet.getRange(fresh._row, col('USERNAME')).setValue(email);
+    }
+    userSheet.getRange(fresh._row, col('EMAIL_VERIFIED')).setValue(true);
+    userSheet.getRange(fresh._row, col('UPDATED_AT')).setValue(new Date());
+    markOtpUsed_(record.OTP_ID);
+    SpreadsheetApp.flush();
+
+    const saved = readObjectsFresh_('SYS_USERS').find(u => u.USER_ID === userId);
+    if (!saved || normalizeEmail_(saved.EMAIL) !== email ||
+        String(saved.EMAIL_VERIFIED).toUpperCase() !== 'TRUE') {
+      throw new Error('ระบบตรวจสอบการบันทึกอีเมลใหม่ไม่ผ่าน กรุณาติดต่อผู้ดูแล');
+    }
+    logSystem_('EMAIL_CHANGED','USER',userId,{oldEmail:oldEmail,newEmail:email},userId);
+    return {ok:true,message:'เปลี่ยนอีเมลและยืนยันอีเมลใหม่สำเร็จ',email:email};
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function apiChangePassword(token, currentPassword, newPassword) {
   // Validate the active session first; password-change sessions are explicitly allowed.
   const ctx = requireSession_(token, null, true);
@@ -390,6 +498,73 @@ function apiChangePassword(token, currentPassword, newPassword) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Public password-reset request for students.
+ * Matching and non-matching account details receive the same response.
+ */
+function apiStartStudentPasswordReset(studentId, email) {
+  requireDatabase_();
+  const id=String(studentId||'').trim(),address=normalizeEmail_(email);
+  const generic={ok:true,message:'หากข้อมูลตรงกับบัญชี ระบบจะส่ง OTP ไปยังอีเมลที่ลงทะเบียน',expiresInMinutes:APP.OTP_MINUTES};
+  if(!id||!address)return generic;
+  try{
+    const user=readObjectsFresh_('SYS_USERS').find(u=>
+      String(u.ROLE_ID||'').toUpperCase()===ROLE.STUDENT&&String(u.STATUS||'').toUpperCase()==='ACTIVE'&&
+      String(u.STUDENT_ID||'').trim()===id&&normalizeEmail_(u.EMAIL)===address&&
+      String(u.EMAIL_VERIFIED).toUpperCase()==='TRUE');
+    if(!user)return generic;
+    const otp=issueOtp_(address,'STUDENT_PASSWORD_RESET',user.USER_ID,{userId:user.USER_ID,studentId:id,email:address});
+    try{
+      MailApp.sendEmail({to:address,subject:'รีเซ็ตรหัสผ่าน — SPORT SCIENCE RESEARCH LAB',
+        body:'รหัส OTP สำหรับรีเซ็ตรหัสผ่านของคุณคือ '+otp+
+          '\nรหัสนี้ใช้ได้ '+APP.OTP_MINUTES+' นาที ใช้ได้ครั้งเดียว และจำกัดจำนวนครั้งในการกรอก'+
+          '\nหากคุณไม่ได้ร้องขอ กรุณาเพิกเฉยต่ออีเมลนี้'});
+      logSystem_('STUDENT_PASSWORD_RESET_OTP_SENT','USER',user.USER_ID,{},'SYSTEM');
+    }catch(mailError){
+      const failed=readObjectsFresh_('SYS_OTP').find(r=>r.PURPOSE==='STUDENT_PASSWORD_RESET'&&
+        String(r.SUBJECT_ID)===String(user.USER_ID)&&normalizeEmail_(r.EMAIL)===address&&!r.USED_AT);
+      if(failed)markOtpUsed_(failed.OTP_ID);
+      logSystem_('STUDENT_PASSWORD_RESET_OTP_FAILED','USER',user.USER_ID,{},'SYSTEM');
+    }
+  }catch(e){/* Keep account-existence, rate-limit, and mail outcomes indistinguishable. */}
+  return generic;
+}
+
+/** Complete self-service password reset after email OTP verification. */
+function apiCompleteStudentPasswordReset(studentId,email,otp,newPassword){
+  requireDatabase_();
+  const id=String(studentId||'').trim(),address=normalizeEmail_(email),code=String(otp||'').trim(),next=String(newPassword||'');
+  if(!id||!address||!code||!next)throw new Error('กรุณากรอกข้อมูลให้ครบทุกช่อง');
+  validateEmail_(address);validatePassword_(next);
+  const record=verifyOtp_(address,'STUDENT_PASSWORD_RESET',code),payload=JSON.parse(String(record.PAYLOAD_JSON||'{}'));
+  const userId=String(record.SUBJECT_ID||'');
+  if(!userId||String(payload.userId||'')!==userId||String(payload.studentId||'')!==id||normalizeEmail_(payload.email)!==address)
+    throw new Error('OTP ไม่ถูกต้องหรือไม่ตรงกับข้อมูลที่ร้องขอ');
+  const lock=LockService.getScriptLock();lock.waitLock(60000);
+  try{
+    const user=readObjectsFresh_('SYS_USERS').find(u=>u.USER_ID===userId&&u.STATUS==='ACTIVE'&&String(u.ROLE_ID||'').toUpperCase()===ROLE.STUDENT);
+    if(!user||String(user.STUDENT_ID||'').trim()!==id||normalizeEmail_(user.EMAIL)!==address||String(user.EMAIL_VERIFIED).toUpperCase()!=='TRUE')
+      throw new Error('OTP ไม่ถูกต้องหรือหมดอายุ กรุณาขอรหัสใหม่');
+    const freshOtp=readObjectsFresh_('SYS_OTP').find(r=>r.OTP_ID===record.OTP_ID);
+    if(!freshOtp||freshOtp.USED_AT||new Date(freshOtp.EXPIRES_AT)<new Date()||Number(freshOtp.ATTEMPTS)>=APP.OTP_MAX_ATTEMPTS)
+      throw new Error('OTP ไม่ถูกต้องหรือหมดอายุ กรุณาขอรหัสใหม่');
+    const salt=Utilities.getUuid()+Utilities.getUuid(),hash=hashPassword_(next,salt);
+    const userSheet=sheet_('SYS_USERS'),headers=SCHEMA.SYS_USERS,col=name=>headers.indexOf(name)+1;
+    userSheet.getRange(user._row,col('PASSWORD_SALT')).setValue(salt);
+    userSheet.getRange(user._row,col('PASSWORD_HASH')).setValue(hash);
+    userSheet.getRange(user._row,col('UPDATED_AT')).setValue(new Date());
+    userSheet.getRange(user._row,col('PASSWORD_CHANGE_REQUIRED')).setValue(false);
+    const sessions=readObjectsFresh_('SYS_SESSIONS').filter(s=>String(s.USER_ID)===userId&&!s.REVOKED_AT);
+    const sessionSheet=sheet_('SYS_SESSIONS');sessions.forEach(s=>sessionSheet.getRange(s._row,7).setValue(new Date()));
+    markOtpUsed_(record.OTP_ID);SpreadsheetApp.flush();
+    const saved=readObjectsFresh_('SYS_USERS').find(u=>u.USER_ID===userId);
+    if(!saved||saved.PASSWORD_SALT!==salt||!verifyPassword_(next,saved.PASSWORD_SALT,saved.PASSWORD_HASH))
+      throw new Error('ระบบตรวจสอบการบันทึกรหัสผ่านไม่ผ่าน กรุณาลองใหม่');
+    logSystem_('STUDENT_PASSWORD_RESET_COMPLETED','USER',userId,{revokedSessions:sessions.length},'SYSTEM');
+    return {ok:true,message:'รีเซ็ตรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่'};
+  }finally{lock.releaseLock();}
 }
 
 /**
