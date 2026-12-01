@@ -1167,7 +1167,7 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 - Student login page includes “ลืมรหัสผ่าน?” with Student ID, registered email, OTP, new password, and confirmation.
 - Added `apiStartStudentPasswordReset(studentId,email)`: only active, email-verified STUDENT accounts matching Student ID and registered email receive OTP. Response is generic to reduce account enumeration. Reuses existing `SYS_OTP`, OTP expiry/attempt limits, one-time use, and 60-second request throttle.
 - Added `apiCompleteStudentPasswordReset(studentId,email,otp,newPassword)`: validates OTP payload/account, stores a new salted hash, clears forced-change flag, consumes OTP, revokes active sessions, verifies password read-back, and audits the reset.
-- Frontend immutable commit: `c8c5fc5736772e08263feae49bcca31c26a6686e`; `00_AppConfigAndEntry.gs` pin updated to this SHA.
+- Frontend immutable commit: `55063ee6cf4714df3a3fdfa1cd983dae7bdfba7a`; `00_AppConfigAndEntry.gs` pin updated to this SHA.
 - Changed files: `project/gas-source/10_AuthAndUserAdministration.gs`, `project/frontend/Index.html`, `project/frontend/Client.html`, `project/gas-source/00_AppConfigAndEntry.gs`, `project/STATUS.md`.
 - No schema/sheet/migration change. `setup.gs` unchanged. No GAS sync, deployment, or Production data change.
 - Static V8 parse of changed GAS module and Client script: PASS; API definition/call consistency and duplicate HTML IDs: PASS. Apps Script runtime, MailApp, OTP end-to-end, concurrency/rate-limit, browser regression, performance, and UAT: NOT TESTED.
