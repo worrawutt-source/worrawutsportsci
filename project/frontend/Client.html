@@ -1711,7 +1711,10 @@ async function submitPasswordChange(event){
       const fresh=await callApi('apiGetDashboard',sessionToken);
       if(fresh.forcePasswordChange===true)throw new Error('บัญชียังมีสถานะบังคับเปลี่ยนรหัสผ่าน');
       currentDashboard=fresh;$('passwordChangePanel').classList.add('hidden');$('dashboardLayout').classList.remove('hidden');
-      $('changePasswordBtn').classList.remove('hidden');renderDashboard(fresh);
+      $('changePasswordBtn').classList.remove('hidden');
+      if($('accountSettingsBtn')) $('accountSettingsBtn').classList.toggle('hidden',String(fresh.user.roleId||'').toUpperCase()!=='STUDENT');
+      if($('currentAccountEmail')) $('currentAccountEmail').textContent=fresh.user.email||'—';
+      renderDashboard(fresh);
       showOperationStatus('สำเร็จ: เปลี่ยนรหัสผ่านและเปิด Dashboard แล้ว');
     }catch(refreshErr){
       msg.textContent='บันทึกรหัสผ่านสำเร็จ แต่โหลด Dashboard ไม่สำเร็จ: '+refreshErr.message+' กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่ด้วยรหัสผ่านใหม่';
