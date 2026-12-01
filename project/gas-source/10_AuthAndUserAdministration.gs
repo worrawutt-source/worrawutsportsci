@@ -419,11 +419,12 @@ function apiVerifyEmailChange(token, newEmail, otp) {
   const lock = LockService.getScriptLock();
   lock.waitLock(60000);
   try {
-    const fresh = readObjectsFresh_('SYS_USERS').find(u => u.USER_ID === userId && u.STATUS === 'ACTIVE');
+    const users = readObjectsFresh_('SYS_USERS');
+    const fresh = users.find(u => u.USER_ID === userId && u.STATUS === 'ACTIVE');
     if (!fresh) throw new Error('ไม่พบบัญชีผู้ใช้หรือบัญชีถูกระงับ');
     const oldEmail = normalizeEmail_(fresh.EMAIL);
     if (oldEmail !== normalizeEmail_(payload.oldEmail)) throw new Error('อีเมลบัญชีเปลี่ยนไปแล้ว กรุณาเริ่มคำขอใหม่');
-    if (readObjectsFresh_('SYS_USERS').some(u => u.USER_ID !== userId && (normalizeEmail_(u.EMAIL) === email || normalizeEmail_(u.USERNAME) === email))) {
+    if (users.some(u => u.USER_ID !== userId && (normalizeEmail_(u.EMAIL) === email || normalizeEmail_(u.USERNAME) === email))) {
       throw new Error('อีเมลนี้มีบัญชีผู้ใช้อื่นแล้ว');
     }
     const otpFresh = readObjectsFresh_('SYS_OTP').find(r => r.OTP_ID === record.OTP_ID);
