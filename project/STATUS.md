@@ -1146,3 +1146,16 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 - Updated `project/gas-source/00_AppConfigAndEntry.gs` immutable frontend pin to `e318e0ea91b7bbdf368c0ffe874e32019842234d`.
 - Static source verification: PASS; frontend pin matches the corrected Index commit; existing Client handlers still use the same input IDs. No API, schema, workflow, permission, spreadsheet, `setup.gs`, or GAS project changes.
 - GAS synchronization, deployment, Chrome runtime verification, regression, and UAT: NOT TESTED / PENDING. Production: unchanged.
+
+
+## 2026-12-01 — Student ID Login and Student Account Settings (TEST feature branch)
+
+- Working branch: `feature/student-login-id-account-management`; based on the corrected Login Password Manager branch head `42c2a98aa91f03272d5f1d41f7da117179f47c76` so the current-password autocomplete correction is retained.
+- Login now checks an exact `STUDENT_ID` for STUDENT accounts, then email, then the legacy username. Student ID matching is role-scoped; non-student account login remains username/email. Existing password hash and login rate-limit behavior are retained.
+- Added `apiStartEmailChange(token,currentPassword,newEmail)` and `apiVerifyEmailChange(token,newEmail,otp)` for STUDENT accounts. Email change requires the current password, sends OTP to the new address, verifies OTP before changing `SYS_USERS.EMAIL`, checks duplicate email/username aliases, updates `USERNAME` when it was the old email alias, marks the new email verified, and writes audit events.
+- Reused the existing `apiChangePassword` backend and password-change UI. Added a Student “บัญชีของฉัน” panel for email change and a shortcut to the existing password-change panel.
+- Changed files: `project/gas-source/10_AuthAndUserAdministration.gs`, `project/frontend/Index.html`, `project/frontend/Client.html`, and `project/gas-source/00_AppConfigAndEntry.gs` (immutable frontend pin only). No new sheet, schema, migration, or change to `setup.gs`; setup SHA remains `299203df5478e0a220c7dda6c2b57f7df7c4ca23`.
+- Frontend immutable commit: `b1004e6cde0bc7656048f16bd7afcf3bf60ccae4`; loader pin in `00_AppConfigAndEntry.gs` matches this commit.
+- Static validation: PASS — GAS auth module, Client.js, and loader config parse; required API/UI hooks present; no duplicate Index element IDs; email-change checks include current-password reauthentication, OTP, duplicate alias prevention, and audit logging.
+- NOT TESTED: GAS runtime/Spreadsheet writes, actual MailApp delivery, OTP end-to-end, duplicate/concurrent email-change behavior in runtime, Chrome/browser rendering, regression, performance, and TEST/UAT.
+- NOT SYNCED to the existing GAS and NOT DEPLOYED. No Production data changed. Do not copy/deploy until PR review and TEST/UAT approval.
