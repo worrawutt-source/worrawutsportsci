@@ -135,9 +135,56 @@ function switchAuthTab(tabName, message=''){
   if(!['login','register'].includes(tabName))tabName='login';
   document.querySelectorAll('.tab').forEach(btn=>btn.classList.toggle('active',btn.dataset.tab===tabName));
   ['login','register'].forEach(k=>$(k+'Form').classList.toggle('hidden',k!==tabName));
+  if($('resetPasswordForm'))$('resetPasswordForm').classList.add('hidden');
   showMessage(message);
 }
 document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>switchAuthTab(btn.dataset.tab)));
+const forgotPasswordBtn=$('forgotPasswordBtn');
+const resetPasswordForm=$('resetPasswordForm');
+function showPasswordResetForm_(){
+  $('loginForm').classList.add('hidden');$('registerForm').classList.add('hidden');
+  document.querySelectorAll('.tab').forEach(btn=>btn.classList.remove('active'));
+  resetPasswordForm.classList.remove('hidden');
+  showMessage('กรอกรหัสนักศึกษาและอีเมลที่ลงทะเบียนเพื่อขอ OTP');
+}
+function returnToLoginFromReset_(message=''){
+  resetPasswordForm.classList.add('hidden');switchAuthTab('login',message);
+}
+if(forgotPasswordBtn)forgotPasswordBtn.addEventListener('click',showPasswordResetForm_);
+const backToLoginFromResetBtn=$('backToLoginFromResetBtn');
+if(backToLoginFromResetBtn)backToLoginFromResetBtn.addEventListener('click',()=>returnToLoginFromReset_());
+const requestPasswordResetOtpBtn=$('requestPasswordResetOtpBtn');
+if(requestPasswordResetOtpBtn)requestPasswordResetOtpBtn.addEventListener('click',async()=>{
+  const studentId=$('resetStudentId').value.trim(),email=$('resetAccountEmail').value.trim().toLowerCase();
+  if(!studentId||!email){showMessage('กรุณากรอกรหัสนักศึกษาและอีเมลที่ลงทะเบียน',true);return;}
+  requestPasswordResetOtpBtn.disabled=true;const oldText=requestPasswordResetOtpBtn.textContent;
+  requestPasswordResetOtpBtn.textContent='กำลังดำเนินการ...';
+  try{
+    const result=await callApi('apiStartStudentPasswordReset',studentId,email);
+    showMessage((result&&result.message)||'หากข้อมูลตรงกับบัญชี ระบบจะส่ง OTP ไปยังอีเมลที่ลงทะเบียน');
+    $('resetPasswordOtp').focus();
+  }catch(err){showMessage('หากข้อมูลตรงกับบัญชี ระบบจะส่ง OTP ไปยังอีเมลที่ลงทะเบียน');}
+  finally{requestPasswordResetOtpBtn.disabled=false;requestPasswordResetOtpBtn.textContent=oldText;}
+});
+if(resetPasswordForm)resetPasswordForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const studentId=$('resetStudentId').value.trim(),email=$('resetAccountEmail').value.trim().toLowerCase();
+  const otp=$('resetPasswordOtp').value.trim(),next=$('resetNewPassword').value,confirmValue=$('resetConfirmPassword').value;
+  if(!studentId||!email||!otp||!next||!confirmValue){showMessage('กรุณากรอกข้อมูลให้ครบทุกช่อง',true);return;}
+  if(next.length<6||!/\p{L}/u.test(next)||!/[0-9]/.test(next)||!/[^\p{L}0-9]/u.test(next)){
+    showMessage('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร และประกอบด้วยตัวอักษร ตัวเลข และอักขระพิเศษ',true);return;
+  }
+  if(next!==confirmValue){showMessage('รหัสผ่านใหม่ไม่ตรงกัน',true);return;}
+  setBusy(resetPasswordForm,true);showMessage('กำลังตรวจสอบ OTP และบันทึกรหัสผ่านใหม่...');
+  try{
+    const result=await callApi('apiCompleteStudentPasswordReset',studentId,email,otp,next);
+    if(!result||result.ok!==true)throw new Error((result&&result.message)||'ระบบยังไม่ยืนยันการรีเซ็ตรหัสผ่าน');
+    resetPasswordForm.reset();$('loginEmail').value=studentId;$('loginPassword').value='';
+    returnToLoginFromReset_(result.message||'รีเซ็ตรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่');
+    $('loginPassword').focus();
+  }catch(err){showMessage('รีเซ็ตรหัสผ่านไม่สำเร็จ: '+(err.message||String(err)),true);}
+  finally{setBusy(resetPasswordForm,false);}
+});
 $('loginForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const form = e.currentTarget; // Capture before await; event.currentTarget becomes null after dispatch.
@@ -192,6 +239,7 @@ let logoutCompletedInPage=false;
 function clearAuthForms_(){
   $('loginForm').reset();
   $('registerForm').reset();
+  if($('resetPasswordForm')){$('resetPasswordForm').reset();$('resetPasswordForm').classList.add('hidden');}
   if($('emailChangeForm')) $('emailChangeForm').reset();
   if($('accountSettingsPanel')) $('accountSettingsPanel').classList.add('hidden');
   if($('emailChangeMessage')) {$('emailChangeMessage').textContent='';$('emailChangeMessage').className='message';}
