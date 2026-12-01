@@ -152,7 +152,7 @@ function returnToLoginFromReset_(message=''){
 }
 if(forgotPasswordBtn)forgotPasswordBtn.addEventListener('click',showPasswordResetForm_);
 const backToLoginFromResetBtn=$('backToLoginFromResetBtn');
-if(backToLoginFromResetBtn)backToLoginFromResetBtn.addEventListener('click',()=>returnToLoginFromReset_());
+if(backToLoginFromResetBtn)backToLoginFromResetBtn.addEventListener('click',()=>{resetPasswordForm.reset();returnToLoginFromReset_();});
 const requestPasswordResetOtpBtn=$('requestPasswordResetOtpBtn');
 if(requestPasswordResetOtpBtn)requestPasswordResetOtpBtn.addEventListener('click',async()=>{
   const studentId=$('resetStudentId').value.trim(),email=$('resetAccountEmail').value.trim().toLowerCase();
