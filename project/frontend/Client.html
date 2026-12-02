@@ -409,7 +409,7 @@ function renderDashboard(d){
       if(advisorRole && routeLabel==='ภาพรวม') await renderAdvisorOverview();
       else if(advisorRole && routeLabel==='งานของฉัน') await renderAdvisorReview();
       else if(advisorRole && routeLabel==='กลุ่มที่ปรึกษา') await renderAdvisorGroups();
-      else if(advisorRole && routeLabel==='การให้คำปรึกษ') await renderMeetingAttendance();
+      else if(advisorRole && routeLabel==='การให้คำปรึกษา') await renderMeetingAttendance();
       else if(advisorRole && routeLabel==='การประเมิน') await renderAdvisorA4();
       else if(routeLabel==='ตรวจงานรายวิชา' && currentDashboard.user.roleId==='ADMIN') await renderCoordinatorReviewWorkspace();
       else if(routeLabel==='บัญชีผู้ใช้' && currentDashboard.user.roleId==='ADMIN') await renderUserAdmin();
@@ -1325,7 +1325,7 @@ async function renderAdvisorOverview(){
   metric('งานใหม่ / รอตรวจ',pendingReports.length+pendingTopics.length,'รายงานและหัวข้อวิจัย', 'danger',()=>openAdvisorMenu_('งานของฉัน'));
   metric('กลุ่มที่ปรึกษา',metrics.assignedGroups||groups.length,'กลุ่มที่ได้รับมอบหมาย','primary',()=>openAdvisorMenu_('กลุ่มที่ปรึกษา'));
   metric('งานเกินกำหนด',metrics.overdueTasks||0,'กำหนดส่งจริงที่เลยกำหนด', 'danger',()=>openAdvisorMenu_('กลุ่มที่ปรึกษา'));
-  metric('ให้คำปรึกษาแล้ว',d.dashboardMetrics?.meetingsRecorded||metrics.meetingsRecorded||0,'จำนวนครั้งไม่ซ้ำตามกลุ่มและครั้ง', 'success',()=>openAdvisorMenu_('การให้คำปรึกษ'));
+  metric('ให้คำปรึกษาแล้ว',d.dashboardMetrics?.meetingsRecorded||metrics.meetingsRecorded||0,'จำนวนครั้งไม่ซ้ำตามกลุ่มและครั้ง', 'success',()=>openAdvisorMenu_('การให้คำปรึกษา'));
   metric('Feedback',metrics.feedbackProvided||0,'ข้อเสนอแนะที่บันทึกแล้ว','success',()=>openAdvisorMenu_('งานของฉัน'));
   root.append(cards);
   const section=el('section',{className:'advisor-panel'});
