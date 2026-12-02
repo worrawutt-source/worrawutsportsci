@@ -344,3 +344,6 @@ Implementation increment under R4 — Course Coordinator Monitoring:
 - Reuse Phase 1 reading controls for submitted content; no new assessment criteria or score changes.
 
 Release evidence must distinguish static source validation from GAS runtime, Browser, performance, TEST/UAT and deployment. setup.gs remains read-only. Production remains unchanged until explicit deployment approval.
+
+
+Next Action for this increment: review Draft PR #7, then owner-authorized sync to the existing TEST environment and run UAT for menu visibility, group search, submitted topic/progress/file reading, feedback persistence and Student Feedback visibility, unchanged Advisor status, role denial, and invalid group/artifact rejection. Do not create another GAS/Sheet or deploy Production. After R4 acceptance, continue R5 Action Queue/Notification by inspecting existing counts, direct links, and email queue before changing them.
