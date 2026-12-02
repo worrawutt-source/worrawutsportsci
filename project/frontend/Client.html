@@ -402,7 +402,8 @@ function renderDashboard(d){
       const advisorRole=currentDashboard.user.roleId==='ADVISOR'||currentDashboard.user.roleId==='RESEARCH_ADVISOR';
       const advisorFallback=advisorRole?['overview','tasks','groups','meetings','a4'][i]:'';
       const isMeetingPage=routeLabel==='บันทึกการเข้าพบที่ปรึกษา'||routeLabel==='บันทึกการเข้าพบ'||routeLabel==='บันทึกการพบอาจารย์'||advisorFallback==='meetings';
-      $('sectionTitle').textContent=isMeetingPage?'':label;$('sectionText').textContent='กำลังโหลดข้อมูล...';
+      const isAdvisorOverviewPage=advisorRole&&routeLabel==='ภาพรวม';
+      $('sectionTitle').textContent=(isMeetingPage||isAdvisorOverviewPage)?'':label;$('sectionText').textContent='กำลังโหลดข้อมูล...';
       menuRenderQueue=menuRenderQueue.catch(()=>{}).then(async()=>{
         if(requestId!==activeMenuRequestId)return;
         try{
