@@ -958,7 +958,9 @@ async function renderMeetingAttendance(){
   const meetingTitle=el('h2',{},isStudent?'บันทึกการเข้าพบที่ปรึกษา':'ติดตามบันทึกการเข้าพบที่ปรึกษา');
   if(isStudent)a.append(meetingTitle,el('p',{},'กลุ่มวิจัย: '+report[0].groupName),el('label',{},'ครั้งที่ / สัปดาห์'),no,groupInfo);
   else a.append(meetingTitle,el('p',{},'ติดตามบันทึกของกลุ่มที่ได้รับมอบหมาย เลือกจากตารางเพื่อเปิดรายละเอียด'),advisorStatusPanel,el('label',{},'กลุ่มวิจัย'),g,el('label',{},'ครั้งที่ / สัปดาห์'),no,groupInfo);
-  g.addEventListener('change',()=>{updateGroupInfo();});no.addEventListener('change',()=>{updateGroupInfo();});
+  // Advisor selection handlers refresh the roster/history first, then render the matching course-plan week.
+  // Avoid competing async renderers for advisor controls; their handlers below own the full refresh.
+  if(!isAdvisor){g.addEventListener('change',()=>{updateGroupInfo();});no.addEventListener('change',()=>{updateGroupInfo();});}
   if(isStudent){
    a.append(el('p',{},'กรอกข้อมูลในช่องที่กำหนด ไม่ต้องแนบไฟล์ PDF โดยตัวแทนกลุ่มเป็นผู้บันทึกข้อมูล'),reportForm,status);
    async function save(action,btn){btn.disabled=true;status.textContent='กำลังบันทึก...';status.className='message';try{const meetingDate=date.getValue(),dueDate=due.getValue(),pickers=[date,due];if(pickers.some(p=>p.controls.some(x=>x.value)&&!p.getValue()))throw new Error('วันที่ที่เลือกไม่ถูกต้อง กรุณาเลือกวัน เดือน และปี พ.ศ. ให้ครบ');if(action==='SUBMIT'&&(!meetingDate||!dueDate))throw new Error('ก่อนส่งให้อาจารย์ กรุณาเลือกวันที่เข้าพบและกำหนดส่งงาน');const result=await callApi('apiSaveMeetingReport',sessionToken,{groupId:g.value,meetingNo:Number(no.value),meetingDate,preparationProgress:progress.value,agenda:[agenda.value],problems:problems.value,consultationSummary:summary.value,nextActions:[actions.value],dueDates:[dueDate],action});status.textContent=result.message;status.className='message success';await load()}catch(e){status.textContent=e.message;status.className='message error'}finally{btn.disabled=false}}
@@ -979,7 +981,7 @@ async function renderMeetingAttendance(){
      row.append(name,cb,label);attendanceBox.append(row);
     });
    }
-   await refreshRoster();g.onchange=async()=>{await refreshRoster();await load()};no.onchange=async()=>{await refreshRoster();await load()};
+   await refreshRoster();g.onchange=async()=>{await refreshRoster();await load();await updateGroupInfo()};no.onchange=async()=>{await refreshRoster();await load();await updateGroupInfo()};
    saveAttendance.onclick=async()=>{saveAttendance.disabled=true;const attendance={};attendanceBox.querySelectorAll('input').forEach(x=>attendance[x.value]=x.checked?'PRESENT':'ABSENT');try{const week=[2,4,6,8,10,12,14][Number(no.value)-1],meetingDate=attendanceDate.getValue();if(!meetingDate)throw new Error('กรุณาเลือกวันที่เข้าพบ วัน เดือน ปี พ.ศ.');const out=await callApi('apiRecordMeetingAttendance',sessionToken,{groupId:g.value,meetingNo:Number(no.value),meetingWeek:week,meetingDate,notes:attendanceNotes.value,attendance});status.textContent=out.message;status.className='message success'}catch(e){status.textContent=e.message;status.className='message error'}finally{saveAttendance.disabled=false}};
   }
   a.append(el('h3',{},'ประวัติการบันทึก'),history,legacyHistory);
