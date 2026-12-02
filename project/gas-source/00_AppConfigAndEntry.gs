@@ -128,7 +128,7 @@ function doPost(e){
 const FRONTEND_CONFIG = Object.freeze({
   OWNER: 'worrawutt-source',
   REPOSITORY: 'worrawutsportsci',
-  COMMIT_SHA: '0cdfa5d03a950b5cfba02912120923dd52c0978d',
+  COMMIT_SHA: '73b92c71e7e3ffb5e2d860250aa88e62d3993ff0',
   BASE_PATH: 'project/frontend/',
   CACHE_SECONDS: 21600,
   CACHE_CHUNK_SIZE: 20000
