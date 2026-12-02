@@ -1182,3 +1182,17 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 - `project/gas-source/setup.gs` was not modified. No GAS synchronization, deployment, or Production data changes.
 - Static code review: implementation anchors and toolbar call sites for Advisor review, Coordinator progress management, and Advisor meeting history present. Syntax validation, browser rendering, keyboard/accessibility regression, performance measurements, GAS runtime, and TEST/UAT: NOT TESTED.
 - Proposed PR: draft, PR #7 (Draft): target `feature/student-login-id-account-management` to isolate this approved readability feature from the parent account-management PR. No merge or deployment.
+
+
+## 2026-12-02 — Phase 2 R4 Course Coordinator Review Workspace (Approved / Draft PR)
+
+- Owner confirmed Course Coordinator may open/read submitted work and provide course-level feedback only. No approve/reject/return-for-revision controls and no change to Advisor review status or decision.
+- Implemented in the existing feature/phase1-reading-workspace branch as an incremental R4 feature, retaining the Phase 1 reading controls and earlier account-management source lineage.
+- Added ADMIN/Course Coordinator menu “ตรวจงานรายวิชา”; active group metadata loads first, and submitted work is loaded only when a group is expanded.
+- Read-only details include submitted research-topic versions, submitted progress reports, and active proposal files, with the existing Advisor review status/comment.
+- Added ADMIN-only feedback endpoint with server-side group and submitted-artifact validation. Reuses existing ADVISOR_FEEDBACK sheet with COURSE_COORDINATOR_* related types; no new sheet, schema, or migration. Student “ข้อเสนอแนะ” identifies feedback source.
+- Added reading toolbar to Coordinator submission cards, reusing Phase 1 font-size, line-height, contents navigation, and focus mode.
+- Frontend immutable commit pin: d8924a4583c0487765561397ae7a7e80b1252ac3; loader pin updated in 00_AppConfigAndEntry.gs. Client and Styles CRLF preserved.
+- Changed files: project/gas-source/50_Assessment.gs, project/gas-source/80_WorkspaceFeedbackAndMigrations.gs, project/gas-source/10_AuthAndUserAdministration.gs, project/frontend/Client.html, project/frontend/Styles.html, project/gas-source/00_AppConfigAndEntry.gs, project/STATUS.md, docs/4084901_PROJECT_DEVELOPMENT_MASTER_PLAN.md.
+- Static Client JavaScript parse: PASS. Backend parse/API caller consistency and role/artifact validation are being checked. GAS runtime, browser rendering, feedback persistence, performance measurement, and TEST/UAT: NOT TESTED.
+- setup.gs unchanged (SHA 299203df5478e0a220c7dda6c2b57f7df7c4ca23). No GAS synchronization, deployment, or Production data changes. PR #7 remains Draft; no merge.
