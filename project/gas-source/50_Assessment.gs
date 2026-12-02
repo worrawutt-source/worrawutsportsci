@@ -150,10 +150,6 @@ function apiGetStudentResearchData(token,requestedGroupId){
 
 
 /**
- * Advisor review queue: batch-load only the assigned groups' submitted research
- * content. Keeps the browser from issuing one research-data request per group.
- */
-/**
  * Minimal Course Coordinator group directory for the read-only review workspace.
  * Submission text is loaded on demand when a group is opened.
  */
@@ -189,6 +185,10 @@ function apiAdminGetCoordinatorReviewSubmission(token,groupId){
   return sanitizeForClient_({group:{groupId,groupName:String(group.GROUP_NAME||''),topicTh:String(group.TOPIC_TITLE_TH||''),topicEn:String(group.TOPIC_TITLE_EN||'')},topics,progress,files,feedback});
 }
 
+/**
+ * Advisor review queue: batch-load only the assigned groups' submitted research
+ * content. Keeps the browser from issuing one research-data request per group.
+ */
 function apiGetAdvisorReviewQueue(token){
   const ctx=requireSession_(token,[ROLE.ADVISOR]);
   const groups=getAdvisorAssignedGroups_(ctx.user.USER_ID);
