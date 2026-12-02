@@ -328,3 +328,19 @@ Static syntax and authorization/cross-file checks: PASS. Runtime/Browser, TEST d
 Release ต้องเป็น Incremental และมีการตรวจสอบความเสี่ยงตามผลกระทบต่อข้อมูลจริง การตรวจ Source หรือการ commit ไม่ถือว่า Runtime Test, UAT หรือ Deployment ผ่านแล้ว หากยังไม่มีหลักฐานจากระบบที่ใช้งานจริงให้ระบุ BLOCKED/NOT TESTED อย่างตรงไปตรงมา
 
 Source Integration Candidate ปัจจุบัน: `release/phase2-test-rc-2026-11-27`. Branch นี้เป็นผู้สมัคร Source เท่านั้น ไม่ได้หมายความว่าโค้ดถูก deploy แล้ว และไม่เปลี่ยน GAS/Sheet ที่กำลังใช้งาน
+
+
+## 22. CHG-005 — Course Coordinator Read-only Review Workspace (2026-12-02)
+
+Approved by owner: Course Coordinator may open and read submitted student work and provide course-level feedback only. Course Coordinator must not approve, reject, return work for revision, or alter Advisor review status/decision.
+
+Implementation increment under R4 — Course Coordinator Monitoring:
+- Add a dedicated “ตรวจงานรายวิชา” menu for ADMIN/Course Coordinator.
+- Load active group directory with minimal metadata; load submitted work on demand when a group is opened.
+- Show submitted research-topic versions, submitted progress reports, and active proposal files with existing Advisor status/comment.
+- Reuse existing ADVISOR_FEEDBACK storage with distinct COURSE_COORDINATOR_* RELATED_TYPE; no new sheet/schema/migration.
+- Add server-side ADMIN-only feedback endpoint with group/artifact ownership validation and audit log. Feedback does not change Advisor workflow/status.
+- Student Feedback page identifies whether feedback came from Advisor or Course Coordinator.
+- Reuse Phase 1 reading controls for submitted content; no new assessment criteria or score changes.
+
+Release evidence must distinguish static source validation from GAS runtime, Browser, performance, TEST/UAT and deployment. setup.gs remains read-only. Production remains unchanged until explicit deployment approval.
