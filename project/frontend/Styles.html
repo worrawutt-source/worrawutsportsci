@@ -473,5 +473,27 @@ body.ssrl-reading-focus .reading-workspace-toolbar{top:0}
 
 .reading-workspace-card{scroll-margin-top:110px}
 .meeting-report-history-card p{font-size:var(--rw-font-size,18px);line-height:var(--rw-line-height,1.85);overflow-wrap:anywhere}
+
+/* Course Coordinator read-only submission review workspace */
+.coordinator-review-workspace{display:grid;gap:14px}
+.coordinator-review-note{padding:12px 14px;border-left:3px solid var(--teal,#2a8b83);background:#f1f8f7;border-radius:8px;color:var(--navy);line-height:1.6}
+.coordinator-review-search{width:100%;max-width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.coordinator-review-groups{display:grid;gap:12px}
+.coordinator-review-group{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.coordinator-review-details>summary{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px;cursor:pointer;color:var(--navy);list-style-position:inside}
+.coordinator-review-group-meta{display:block;margin-top:5px;color:var(--muted);font-size:13px;font-weight:400;line-height:1.5}
+.coordinator-review-detail{padding:0 14px 16px;display:grid;gap:12px}
+.coordinator-review-submission-count{margin:0;padding:10px 12px;background:#f5f8fb;border-radius:8px;color:var(--navy);font-weight:600}
+.coordinator-review-feedback-form{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.coordinator-review-feedback-form textarea{width:100%;min-height:90px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;resize:vertical}
+.coordinator-review-feedback-form label{font-weight:600;color:var(--navy)}
+.coordinator-review-feedback{padding:12px;border:1px solid var(--line);border-radius:10px;background:#f8fafc}
+.coordinator-review-feedback-list{display:grid;gap:10px}
+.coordinator-review-feedback-item{padding:10px;background:#fff;border:1px solid var(--line);border-radius:8px}
+.coordinator-review-feedback-item p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.coordinator-review-feedback-item small{color:var(--muted)}
+.coordinator-review-empty{padding:14px;border:1px dashed var(--line);border-radius:10px;color:var(--muted)}
+.coordinator-review-open-file{display:inline-flex;align-items:center;margin:10px 0;padding:9px 12px;border:1px solid var(--line);border-radius:8px;color:var(--navy);text-decoration:none}
+@media(max-width:650px){.coordinator-review-details>summary{display:block;padding:13px}.coordinator-review-detail{padding:0 10px 12px}}
 </style>
 
