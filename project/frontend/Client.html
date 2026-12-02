@@ -887,7 +887,7 @@ async function renderMeetingAttendance(){
     if(isAdvisor&&online.canReview){const comment=el('textarea',{rows:'2',placeholder:'ข้อเสนอแนะ (หากส่งกลับแก้ไข)'}),btns=el('div',{className:'meeting-report-actions'});['VERIFIED','REVISION_REQUIRED'].forEach(dec=>{const btn=el('button',{type:'button',className:dec==='VERIFIED'?'primary':'secondary'},dec==='VERIFIED'?'ยืนยันตรวจแล้ว':'ส่งกลับแก้ไข');btn.onclick=async()=>{btn.disabled=true;try{const out=await callApi('apiAdvisorReviewMeetingReport',sessionToken,r.reportId,dec,comment.value);showOperationStatus(out.message);await load()}catch(e){showOperationStatus(e.message,true);btn.disabled=false}};btns.append(btn)});history.append(comment,btns);}
    }else{history.append(el('p',{},'ยังไม่มีบันทึกออนไลน์สำหรับครั้งนี้'));if(isStudent){date.setValue(todayIso());progress.value='';agenda.value='';problems.value='';summary.value='';actions.value='';due.setValue('');reportForm.hidden=false;status.textContent='';status.className='message';}}
    if(files.length){legacyHistory.append(el('h4',{},'เอกสาร PDF เดิม'),...files.map(f=>el('p',{},el('a',{href:f.url,target:'_blank',rel:'noopener noreferrer'},f.fileName+' · '+f.status))))}
-   createReadingToolbar_(history,'.meeting-report-history-card');
+   if(isAdvisor)createReadingToolbar_(history,'.meeting-report-history-card');
    if(isStudent){loadedFormSnapshot=formSnapshot();loadedMeetingNo=Number(no.value);}
   }
   g.onchange=load;no.onchange=async()=>{if(isStudent&&formSnapshot()!==loadedFormSnapshot){const proceed=window.confirm('มีข้อมูลที่ยังไม่ได้บันทึกในครั้งที่ '+loadedMeetingNo+' ต้องการเปลี่ยนครั้งที่เข้าพบหรือไม่? ข้อมูลที่ยังไม่บันทึกจะไม่ถูกเก็บ');if(!proceed){no.value=String(loadedMeetingNo);return;}}await load();};await load();
