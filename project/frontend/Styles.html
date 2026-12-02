@@ -443,5 +443,32 @@ html.ssrl-session-restoring #sessionRestoreView{display:flex!important}
 .password-visibility-toggle:focus-visible{outline:3px solid rgba(42,139,131,.35);outline-offset:1px;}
 .password-visibility-toggle svg{width:22px;height:22px;display:block;}
 
+
+/* Phase 1 Reading Workspace: readability controls and focused reading layout */
+.reading-workspace-toolbar{position:sticky;top:8px;z-index:20;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 18px;padding:12px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 5px 18px rgba(23,50,77,.08)}
+.reading-workspace-toolbar>strong{color:var(--navy);font-size:14px;white-space:nowrap}
+.reading-workspace-jump{flex:1 1 260px;width:auto;min-width:180px;max-width:100%;min-height:42px;padding:9px 12px;font-size:14px}
+.reading-workspace-spacing{flex:0 1 auto;width:auto;min-width:125px;min-height:42px;padding:9px 10px;font-size:14px}
+.reading-workspace-toolbar .reading-workspace-small,.reading-workspace-toolbar .reading-workspace-focus,.reading-workspace-toolbar .reading-workspace-exit{min-height:42px;padding:9px 13px;font-size:14px;white-space:nowrap}
+.advisor-review-content p,.advisor-review-content li,.advisor-review-card>.reading-document-content,.reading-workspace-card p{font-size:var(--rw-font-size,18px);line-height:var(--rw-line-height,1.85);overflow-wrap:anywhere}
+.advisor-review-content p{margin:0 0 14px}
+.advisor-review-card h4,.reading-workspace-card h4{scroll-margin-top:100px}
+.reading-workspace-highlight{outline:3px solid rgba(42,139,131,.55);outline-offset:3px;transition:outline-color .25s}
+body.ssrl-reading-focus .shell{width:min(100%,1500px);padding:18px 24px}
+body.ssrl-reading-focus .welcome-row,body.ssrl-reading-focus #metricGrid,body.ssrl-reading-focus .side-menu{display:none!important}
+body.ssrl-reading-focus .dashboard-layout{grid-template-columns:minmax(0,1fr);gap:0}
+body.ssrl-reading-focus .content-area{width:100%;max-width:none}
+body.ssrl-reading-focus .content-panel{padding:clamp(18px,3vw,40px)}
+body.ssrl-reading-focus .reading-workspace-toolbar{top:0}
+@media(max-width:650px){
+ .reading-workspace-toolbar{gap:7px;padding:10px;top:0}
+ .reading-workspace-toolbar>strong{flex:1 0 100%}
+ .reading-workspace-jump{flex:1 1 100%;min-width:0}
+ .reading-workspace-spacing{flex:1 1 130px}
+ .reading-workspace-toolbar .reading-workspace-small,.reading-workspace-toolbar .reading-workspace-focus,.reading-workspace-toolbar .reading-workspace-exit{flex:1 1 auto}
+ body.ssrl-reading-focus .shell{padding:10px}
+ body.ssrl-reading-focus .content-panel{padding:14px}
+}
+
 </style>
 
