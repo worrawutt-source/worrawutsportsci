@@ -90,6 +90,32 @@ function migrateCollaborativeWorkspaceSchema_(){
   }finally{lock.releaseLock();}
 }
 
+/**
+ * ADMIN-only Course Coordinator feedback. Reuses ADVISOR_FEEDBACK with a distinct
+ * related type; this endpoint does not change Advisor review status or decisions.
+ */
+function apiAdminAddCoordinatorFeedback(token,payload){
+  const ctx=requireSession_(token,[ROLE.ADMIN]);payload=payload||{};
+  const groupId=String(payload.groupId||'').trim(),relatedType=String(payload.relatedType||'').trim().toUpperCase(),relatedId=String(payload.relatedId||'').trim(),comment=String(payload.comment||'').trim();
+  if(!groupId)throw new Error('กรุณาระบุกลุ่มวิจัย');assertGroupAccess_(ctx,groupId);
+  if(!['RESEARCH_TOPIC','PROGRESS_REPORT','PROPOSAL_FILE','GENERAL'].includes(relatedType))throw new Error('ประเภทงานที่ให้ข้อเสนอแนะไม่ถูกต้อง');
+  if(comment.length<5||comment.length>3000)throw new Error('ข้อเสนอแนะต้องมีความยาว 5–3,000 ตัวอักษร');
+  if(relatedType==='RESEARCH_TOPIC'){
+    const row=findObjectsByColumnValue_('RESEARCH_TOPIC_VERSIONS','GROUP_ID',groupId).find(x=>String(x.VERSION_ID||'')===relatedId&&x.SUBMITTED_AT&&String(x.STATUS||'').toUpperCase()!=='DRAFT');
+    if(!relatedId||!row)throw new Error('ไม่พบหัวข้อวิจัยที่ส่งแล้วของกลุ่มนี้');
+  }else if(relatedType==='PROGRESS_REPORT'){
+    const row=findObjectsByColumnValue_('PROGRESS_REPORTS','GROUP_ID',groupId).find(x=>String(x.REPORT_ID||'')===relatedId&&x.SUBMITTED_AT&&['SUBMITTED','RESUBMITTED','APPROVED','REVISION_REQUIRED'].includes(String(x.STATUS||'').trim().toUpperCase()));
+    if(!relatedId||!row)throw new Error('ไม่พบรายงานความก้าวหน้าที่ส่งแล้วของกลุ่มนี้');
+  }else if(relatedType==='PROPOSAL_FILE'){
+    const row=findObjectsByColumnValue_('PROPOSAL_FILES','GROUP_ID',groupId).find(x=>String(x.FILE_RECORD_ID||'')===relatedId&&String(x.STATUS||'').trim().toUpperCase()==='ACTIVE');
+    if(!relatedId||!row)throw new Error('ไม่พบเอกสารโครงร่างที่ใช้งานอยู่ของกลุ่มนี้');
+  }
+  const id=Utilities.getUuid(),storedType='COURSE_COORDINATOR_'+relatedType;
+  appendObject_('ADVISOR_FEEDBACK',{FEEDBACK_ID:id,GROUP_ID:groupId,RELATED_TYPE:storedType,RELATED_ID:relatedType==='GENERAL'?'':relatedId,COMMENT:comment,CREATED_BY:ctx.user.USER_ID,CREATED_AT:new Date(),STATUS:'ACTIVE'});
+  logSystem_('COURSE_COORDINATOR_FEEDBACK_ADDED','GROUP',groupId,{feedbackId:id,relatedType:storedType,relatedId},ctx.user.USER_ID);
+  return {ok:true,feedbackId:id,message:'บันทึกข้อเสนอแนะระดับรายวิชาแล้ว'};
+}
+
 function apiAdvisorAddFeedback(token,payload){
   const ctx=requireSession_(token,[ROLE.ADVISOR,ROLE.ADMIN]);payload=payload||{};const groupId=String(payload.groupId||'');assertGroupAccess_(ctx,groupId);
   const comment=String(payload.comment||'').trim();if(comment.length<5)throw new Error('กรุณาระบุข้อเสนอแนะอย่างน้อย 5 ตัวอักษร');
