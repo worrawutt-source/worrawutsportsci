@@ -1171,3 +1171,14 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 - Changed files: `project/gas-source/10_AuthAndUserAdministration.gs`, `project/frontend/Index.html`, `project/frontend/Client.html`, `project/gas-source/00_AppConfigAndEntry.gs`, `project/STATUS.md`.
 - No schema/sheet/migration change. `setup.gs` unchanged. No GAS sync, deployment, or Production data change.
 - Static V8 parse of changed GAS module and Client script: PASS; API definition/call consistency and duplicate HTML IDs: PASS. Apps Script runtime, MailApp, OTP end-to-end, concurrency/rate-limit, browser regression, performance, and UAT: NOT TESTED.
+ 
+## 2026-12-02 — Phase 1 Reading Workspace (Approved / Implementation branch)
+
+- User approved Phase 1 Readability Improvement for Advisor and Course Coordinator.
+- Branch: `feature/phase1-reading-workspace`, based on `feature/student-login-id-account-management` so the preceding student account/password-reset work is retained in the branch lineage.
+- Implemented frontend reading controls in the existing Advisor Review and Course Coordinator Progress Management views: contents dropdown/jump to each submission card, font size A−/A+ (16–24 px), line-height presets (1.6 / 1.85 / 2.1), and focused reading layout with exit control. Font size and line-height preferences are saved in browser localStorage.
+- Existing Advisor topic/progress review controls and Course Coordinator report review/feedback/deadline controls remain in their current cards. No new API, schema, sheet, migration, assessment score, or workflow was added.
+- Frontend files changed: `project/frontend/Client.html`, `project/frontend/Styles.html`. Loader pin changed in `project/gas-source/00_AppConfigAndEntry.gs` to immutable frontend commit `200489ac290b88d15429527c07b23a98faf903b7`.
+- `project/gas-source/setup.gs` was not modified. No GAS synchronization, deployment, or Production data changes.
+- Static code review: implementation anchors and both toolbar call sites present. Syntax validation, browser rendering, keyboard/accessibility regression, performance measurements, GAS runtime, and TEST/UAT: NOT TESTED.
+- Proposed PR: draft, target `feature/student-login-id-account-management` to isolate this approved readability feature from the parent account-management PR. No merge or deployment.
