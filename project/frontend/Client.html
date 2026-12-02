@@ -898,9 +898,8 @@ async function renderMeetingAttendance(){
   function selectedMeetingWeek(){return meetingWeekNumbers[Number(no.value)-1]||2;}
   async function getGroupCoursePlan(groupId){
    const key=String(groupId);if(coursePlanCache.has(key))return coursePlanCache.get(key);
-   const promise=callApi('apiGetStudentResearchData',sessionToken,key).then(data=>({
-    weeks:Array.isArray(data.progressWeeks)&&data.progressWeeks.length?data.progressWeeks:(data.milestones||[]).map(m=>({week:m.week,title:m.title,description:'',deliverable:'',criteria:''}))
-   })).catch(err=>{coursePlanCache.delete(key);throw err;});
+   // Reuse the existing authorized group API; it returns both the course plan and student-submitted progress.
+   const promise=callApi('apiGetStudentResearchData',sessionToken,key).catch(err=>{coursePlanCache.delete(key);throw err;});
    coursePlanCache.set(key,promise);return promise;
   }
   async function updateGroupInfo(){
@@ -908,19 +907,37 @@ async function renderMeetingAttendance(){
    groupInfo.textContent='';
    groupInfo.append(node('strong',{},'หัวข้องานวิจัย: '+(selectedGroup.topicTh||'ยังไม่ได้ระบุ')),node('p',{},'อาจารย์ที่ปรึกษา: '+(selectedGroup.advisor||'ยังไม่ได้แต่งตั้ง')),node('p',{},'สมาชิกกลุ่ม: '+selectedGroup.members.map(m=>m.studentName+' ('+m.studentId+')').join(' · ')));
    const weekPanel=el('div',{className:'meeting-course-week-panel'});weekPanel.append(node('strong',{},'สาระรายวิชาประจำสัปดาห์ '+selectedWeek),el('p',{},'กำลังโหลดหัวข้อประจำสัปดาห์...'));groupInfo.append(weekPanel);
+   const studentReportPanel=el('div',{className:'meeting-student-progress-panel'});studentReportPanel.append(node('strong',{},'รายงานความก้าวหน้าที่นักศึกษาส่ง · สัปดาห์ '+selectedWeek),el('p',{},'กำลังโหลดรายงานนักศึกษา...'));groupInfo.append(studentReportPanel);
    try{
-    const plan=await getGroupCoursePlan(selectedGroup.groupId),week=plan.weeks.find(x=>Number(x.week)===selectedWeek);
+    const data=await getGroupCoursePlan(selectedGroup.groupId),weeks=Array.isArray(data.progressWeeks)&&data.progressWeeks.length?data.progressWeeks:(data.milestones||[]).map(m=>({week:m.week,title:m.title,description:'',deliverable:'',criteria:''})),week=weeks.find(x=>Number(x.week)===selectedWeek);
     if(String(g.value)!==String(selectedGroup.groupId)||selectedMeetingWeek()!==selectedWeek)return;
     weekPanel.textContent='';
-    if(!week){weekPanel.append(node('strong',{},'สาระรายวิชาประจำสัปดาห์ '+selectedWeek),el('p',{},'ยังไม่มีการกำหนดหัวข้อสำหรับสัปดาห์นี้'));return;}
-    weekPanel.append(node('strong',{},'สาระรายวิชาประจำสัปดาห์ '+selectedWeek),node('p',{},'หัวข้อ: '+(week.title||'ยังไม่กำหนด')));
-    if(week.description)weekPanel.append(node('p',{},'รายละเอียด: '+week.description));
-    if(week.deliverable)weekPanel.append(node('p',{},'งาน/ผลส่งมอบ: '+week.deliverable));
-    if(week.criteria)weekPanel.append(node('p',{},'เกณฑ์ตรวจสอบ: '+week.criteria));
-    if(week.effectiveDueDate)weekPanel.append(node('p',{},'กำหนดส่ง: '+week.effectiveDueDate));
-    refreshMeetingOptionLabels(plan.weeks);
+    weekPanel.append(node('strong',{},'สาระรายวิชาประจำสัปดาห์ '+selectedWeek));
+    if(!week)weekPanel.append(el('p',{},'ยังไม่มีการกำหนดหัวข้อสำหรับสัปดาห์นี้'));
+    else{
+     weekPanel.append(node('p',{},'หัวข้อ: '+(week.title||'ยังไม่กำหนด')));
+     if(week.description)weekPanel.append(node('p',{},'รายละเอียด: '+week.description));
+     if(week.deliverable)weekPanel.append(node('p',{},'งาน/ผลส่งมอบ: '+week.deliverable));
+     if(week.criteria)weekPanel.append(node('p',{},'เกณฑ์ตรวจสอบ: '+week.criteria));
+     if(week.effectiveDueDate)weekPanel.append(node('p',{},'กำหนดส่ง: '+week.effectiveDueDate));
+    }
+    refreshMeetingOptionLabels(weeks);
+    studentReportPanel.textContent='';
+    studentReportPanel.append(node('strong',{},'รายงานความก้าวหน้าที่นักศึกษาส่ง · สัปดาห์ '+selectedWeek));
+    const submittedStatuses=['SUBMITTED','RESUBMITTED','APPROVED','REVISION_REQUIRED'];
+    const studentReports=(Array.isArray(data.progress)?data.progress:[]).filter(r=>Number(r.weekNo)===selectedWeek&&r.submittedAt&&submittedStatuses.includes(String(r.status||'').toUpperCase())).sort((x,y)=>new Date(y.submittedAt||0)-new Date(x.submittedAt||0));
+    if(!studentReports.length){
+     studentReportPanel.append(el('p',{},'ยังไม่มีรายงานความก้าวหน้าที่นักศึกษาส่งสำหรับสัปดาห์นี้'));
+    }else{
+     const r=studentReports[0],statusLabels={SUBMITTED:'ส่งแล้ว · รอตรวจ',RESUBMITTED:'ส่งแก้ไขแล้ว · รอตรวจ',APPROVED:'ตรวจแล้ว',REVISION_REQUIRED:'ส่งกลับแก้ไข'},stamp=r.submittedAt?new Date(r.submittedAt).toLocaleString('th-TH'):'ไม่ระบุวันที่';
+     studentReportPanel.append(el('p',{className:'meeting-student-progress-status'},'สถานะ: '+(statusLabels[String(r.status||'').toUpperCase()]||r.status||'ส่งแล้ว')+' · ส่งเมื่อ '+stamp));
+     if(r.milestone)studentReportPanel.append(el('p',{},'หัวข้อรายงาน: '+r.milestone));
+     studentReportPanel.append(el('p',{},'ผลการดำเนินงาน: '+(r.workCompleted||'—')),el('p',{},'ปัญหา/อุปสรรค: '+(r.problems||'—')),el('p',{},'แผนดำเนินงานต่อไป: '+(r.nextActions||'—')));
+     if(r.reviewComment)studentReportPanel.append(el('div',{className:'meeting-student-progress-feedback'},el('strong',{},'ข้อเสนอแนะจากอาจารย์ที่ปรึกษา'),el('p',{},r.reviewComment)));
+    }
    }catch(err){
     weekPanel.textContent='ไม่สามารถโหลดสาระรายวิชาของสัปดาห์นี้ได้: '+(err.message||'เกิดข้อผิดพลาด');
+    studentReportPanel.textContent='ไม่สามารถโหลดรายงานความก้าวหน้าของนักศึกษาได้: '+(err.message||'เกิดข้อผิดพลาด');
    }
   }
   function refreshMeetingOptionLabels(weeks){
