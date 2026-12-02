@@ -1437,9 +1437,7 @@ async function renderCoordinatorReviewWorkspace(){
  try{
   const result=await callApi('apiAdminGetCoordinatorReviewGroups',sessionToken),groups=Array.isArray(result.groups)?result.groups:[];
   area.textContent='';
-  const root=el('div',{className:'coordinator-review-workspace'}),head=el('div',{className:'coord-heading'});
-  head.append(el('h2',{},'ตรวจงานรายวิชา'),el('p',{},'เปิดอ่านงานที่นักศึกษาส่งแล้วและให้ข้อเสนอแนะระดับรายวิชา'));
-  root.append(head,el('p',{className:'coordinator-review-note'},'หน้านี้ใช้เพื่ออ่านและให้ข้อเสนอแนะเท่านั้น ไม่เปลี่ยนสถานะหรือผลการตรวจของอาจารย์ที่ปรึกษา'));
+  const root=el('div',{className:'coordinator-review-workspace'});
   const search=el('input',{type:'search',className:'coordinator-review-search',placeholder:'ค้นหาชื่อกลุ่ม หัวข้อ หรืออาจารย์ที่ปรึกษา','aria-label':'ค้นหากลุ่มวิจัย'}),list=el('div',{className:'coordinator-review-groups'});
   root.append(search,list);area.append(root);const entries=[];
   const statusLabel=(status,type)=>{const s=String(status||'').trim().toUpperCase();if(type==='TOPIC')return ({PENDING:'Advisor รอตรวจ',APPROVED:'Advisor เห็นชอบ',ADVISOR_APPROVED:'Advisor เห็นชอบ',REVISION_REQUIRED:'Advisor ให้ปรับปรุง',REJECTED:'Advisor ไม่เห็นชอบ'}[s]||s||'ส่งแล้ว');return ({SUBMITTED:'Advisor รอตรวจ',RESUBMITTED:'ส่งแก้ไขใหม่ · Advisor รอตรวจ',APPROVED:'Advisor ตรวจแล้ว',REVISION_REQUIRED:'Advisor ส่งกลับแก้ไข'}[s]||s||'ส่งแล้ว');};
