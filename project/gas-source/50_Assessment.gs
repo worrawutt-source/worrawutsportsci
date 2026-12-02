@@ -150,6 +150,42 @@ function apiGetStudentResearchData(token,requestedGroupId){
 
 
 /**
+ * Minimal Course Coordinator group directory for the read-only review workspace.
+ * Submission text is loaded on demand when a group is opened.
+ */
+function apiAdminGetCoordinatorReviewGroups(token){
+  requireSession_(token,[ROLE.ADMIN]);
+  const groups=readObjectsFresh_('RESEARCH_GROUPS').filter(g=>String(g.STATUS||'').trim().toUpperCase()==='ACTIVE');
+  if(!groups.length)return {groups:[]};
+  const groupIds=new Set(groups.map(g=>String(g.GROUP_ID||'')));
+  const assignments=readObjectsFresh_('ADVISOR_ASSIGNMENTS').filter(a=>groupIds.has(String(a.GROUP_ID||''))&&String(a.STATUS||'').trim().toUpperCase()==='APPROVED');
+  const advisorIds=new Set(assignments.map(a=>String(a.ADVISOR_USER_ID||'')));
+  const users=readObjectsFresh_('SYS_USERS').filter(u=>advisorIds.has(String(u.USER_ID||''))&&String(u.STATUS||'').trim().toUpperCase()==='ACTIVE');
+  const userById=new Map(users.map(u=>[String(u.USER_ID),String(u.DISPLAY_NAME||u.USERNAME||u.EMAIL||'Advisor')]));
+  const advisorByGroup=new Map();
+  assignments.forEach(a=>{const gid=String(a.GROUP_ID||''),name=userById.get(String(a.ADVISOR_USER_ID||''));if(!name)return;if(!advisorByGroup.has(gid))advisorByGroup.set(gid,[]);if(!advisorByGroup.get(gid).includes(name))advisorByGroup.get(gid).push(name);});
+  return sanitizeForClient_({groups:groups.map(g=>({groupId:String(g.GROUP_ID||''),groupName:String(g.GROUP_NAME||'ไม่ระบุชื่อกลุ่ม'),topicTh:String(g.TOPIC_TITLE_TH||''),topicEn:String(g.TOPIC_TITLE_EN||''),advisorNames:advisorByGroup.get(String(g.GROUP_ID||''))||[]})).sort((a,b)=>a.groupName.localeCompare(b.groupName,'th'))});
+}
+
+/**
+ * Course Coordinator read-only submission detail. Returns only submitted topics,
+ * submitted progress reports, active proposal files, and active feedback.
+ */
+function apiAdminGetCoordinatorReviewSubmission(token,groupId){
+  const ctx=requireSession_(token,[ROLE.ADMIN]);
+  groupId=String(groupId||'').trim();if(!groupId)throw new Error('กรุณาเลือกกลุ่มวิจัย');
+  assertGroupAccess_(ctx,groupId);
+  const group=readObjectsFresh_('RESEARCH_GROUPS').find(g=>String(g.GROUP_ID||'')===groupId&&String(g.STATUS||'').trim().toUpperCase()==='ACTIVE');
+  if(!group)throw new Error('ไม่พบกลุ่มวิจัยที่ใช้งานอยู่');
+  const topics=findObjectsByColumnValue_('RESEARCH_TOPIC_VERSIONS','GROUP_ID',groupId).filter(x=>x.SUBMITTED_AT&&String(x.STATUS||'').trim().toUpperCase()!=='DRAFT').sort((a,b)=>Number(b.VERSION_NO||0)-Number(a.VERSION_NO||0)).map(x=>({versionId:String(x.VERSION_ID||''),versionNo:Number(x.VERSION_NO)||0,titleTh:String(x.TITLE_TH||''),titleEn:String(x.TITLE_EN||''),problem:String(x.PROBLEM_STATEMENT||''),objectives:String(x.OBJECTIVES||''),significance:String(x.RESEARCH_SIGNIFICANCE||''),status:String(x.STATUS||''),reviewStatus:String(x.REVIEW_STATUS||''),submittedAt:x.SUBMITTED_AT,reviewComment:String(x.REVIEW_COMMENT||'')}));
+  const submittedStatuses=['SUBMITTED','RESUBMITTED','APPROVED','REVISION_REQUIRED'];
+  const progress=findObjectsByColumnValue_('PROGRESS_REPORTS','GROUP_ID',groupId).filter(x=>x.SUBMITTED_AT&&submittedStatuses.includes(String(x.STATUS||'').trim().toUpperCase())).sort((a,b)=>Number(b.WEEK_NO||0)-Number(a.WEEK_NO||0)||new Date(b.SUBMITTED_AT||0)-new Date(a.SUBMITTED_AT||0)).map(x=>({reportId:String(x.REPORT_ID||''),weekNo:Number(x.WEEK_NO)||0,milestone:String(x.MILESTONE||''),workCompleted:String(x.WORK_COMPLETED||''),problems:String(x.PROBLEMS||''),nextActions:String(x.NEXT_ACTIONS||''),submittedAt:x.SUBMITTED_AT instanceof Date?x.SUBMITTED_AT.toISOString():String(x.SUBMITTED_AT||''),status:String(x.STATUS||''),reviewComment:String(x.REVIEW_COMMENT||''),timelinessStatus:String(x.TIMELINESS_STATUS||''),revisionDueAt:x.REVISION_DUE_AT||''}));
+  const files=findObjectsByColumnValue_('PROPOSAL_FILES','GROUP_ID',groupId).filter(x=>String(x.STATUS||'').trim().toUpperCase()==='ACTIVE').sort((a,b)=>new Date(b.UPLOADED_AT||0)-new Date(a.UPLOADED_AT||0)).map(x=>({fileId:String(x.FILE_RECORD_ID||''),chapter:String(x.CHAPTER||''),fileName:String(x.FILE_NAME||''),url:String(x.DRIVE_URL||''),uploadedAt:x.UPLOADED_AT,notes:String(x.NOTES||'')}));
+  const feedback=findObjectsByColumnValue_('ADVISOR_FEEDBACK','GROUP_ID',groupId).filter(x=>String(x.STATUS||'ACTIVE').trim().toUpperCase()==='ACTIVE').sort((a,b)=>new Date(b.CREATED_AT||0)-new Date(a.CREATED_AT||0)).map(x=>({feedbackId:String(x.FEEDBACK_ID||''),relatedType:String(x.RELATED_TYPE||'GENERAL'),relatedId:String(x.RELATED_ID||''),comment:String(x.COMMENT||''),createdBy:String(x.CREATED_BY||''),createdAt:x.CREATED_AT}));
+  return sanitizeForClient_({group:{groupId,groupName:String(group.GROUP_NAME||''),topicTh:String(group.TOPIC_TITLE_TH||''),topicEn:String(group.TOPIC_TITLE_EN||'')},topics,progress,files,feedback});
+}
+
+/**
  * Advisor review queue: batch-load only the assigned groups' submitted research
  * content. Keeps the browser from issuing one research-data request per group.
  */

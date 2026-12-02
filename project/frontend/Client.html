@@ -395,6 +395,7 @@ function renderDashboard(d){
     const b=document.createElement('button');b.className='menu-item'+(i===0?' active':'');b.dataset.menuLabel=label;b.textContent=label;
     b.addEventListener('click',()=>{
       const requestId=++activeMenuRequestId;
+      resetReadingWorkspace_();
       document.querySelectorAll('.menu-item').forEach(x=>x.classList.remove('active'));b.classList.add('active');
       saveActiveMenu(label);
       const routeLabel=normalizeMenuLabel_(label);
@@ -408,8 +409,9 @@ function renderDashboard(d){
       if(advisorRole && routeLabel==='ภาพรวม') await renderAdvisorOverview();
       else if(advisorRole && routeLabel==='งานของฉัน') await renderAdvisorReview();
       else if(advisorRole && routeLabel==='กลุ่มที่ปรึกษา') await renderAdvisorGroups();
-      else if(advisorRole && routeLabel==='การให้คำปรึกษ') await renderMeetingAttendance();
+      else if(advisorRole && routeLabel==='การให้คำปรึกษา') await renderMeetingAttendance();
       else if(advisorRole && routeLabel==='การประเมิน') await renderAdvisorA4();
+      else if(routeLabel==='ตรวจงานรายวิชา' && currentDashboard.user.roleId==='ADMIN') await renderCoordinatorReviewWorkspace();
       else if(routeLabel==='บัญชีผู้ใช้' && currentDashboard.user.roleId==='ADMIN') await renderUserAdmin();
       else if(routeLabel==='นำเข้ารายชื่อนักศึกษา' && currentDashboard.user.roleId==='ADMIN') await renderExcelImport();
       else if(routeLabel==='บันทึกระบบ' && currentDashboard.user.roleId==='ADMIN') await renderAuditLog();
@@ -886,6 +888,7 @@ async function renderMeetingAttendance(){
     if(isAdvisor&&online.canReview){const comment=el('textarea',{rows:'2',placeholder:'ข้อเสนอแนะ (หากส่งกลับแก้ไข)'}),btns=el('div',{className:'meeting-report-actions'});['VERIFIED','REVISION_REQUIRED'].forEach(dec=>{const btn=el('button',{type:'button',className:dec==='VERIFIED'?'primary':'secondary'},dec==='VERIFIED'?'ยืนยันตรวจแล้ว':'ส่งกลับแก้ไข');btn.onclick=async()=>{btn.disabled=true;try{const out=await callApi('apiAdvisorReviewMeetingReport',sessionToken,r.reportId,dec,comment.value);showOperationStatus(out.message);await load()}catch(e){showOperationStatus(e.message,true);btn.disabled=false}};btns.append(btn)});history.append(comment,btns);}
    }else{history.append(el('p',{},'ยังไม่มีบันทึกออนไลน์สำหรับครั้งนี้'));if(isStudent){date.setValue(todayIso());progress.value='';agenda.value='';problems.value='';summary.value='';actions.value='';due.setValue('');reportForm.hidden=false;status.textContent='';status.className='message';}}
    if(files.length){legacyHistory.append(el('h4',{},'เอกสาร PDF เดิม'),...files.map(f=>el('p',{},el('a',{href:f.url,target:'_blank',rel:'noopener noreferrer'},f.fileName+' · '+f.status))))}
+   if(isAdvisor)createReadingToolbar_(history,'.meeting-report-history-card');
    if(isStudent){loadedFormSnapshot=formSnapshot();loadedMeetingNo=Number(no.value);}
   }
   g.onchange=load;no.onchange=async()=>{if(isStudent&&formSnapshot()!==loadedFormSnapshot){const proceed=window.confirm('มีข้อมูลที่ยังไม่ได้บันทึกในครั้งที่ '+loadedMeetingNo+' ต้องการเปลี่ยนครั้งที่เข้าพบหรือไม่? ข้อมูลที่ยังไม่บันทึกจะไม่ถูกเก็บ');if(!proceed){no.value=String(loadedMeetingNo);return;}}await load();};await load();
@@ -1238,10 +1241,10 @@ async function renderAdminProgressManagement(){
     const notSubmittedOpen=weekRows.filter(r=>r.status==='NOT_SUBMITTED'&&r.weekIsOpen).length;
     const noReportClosed=weekRows.filter(r=>r.status==='NOT_SUBMITTED'&&!r.weekIsOpen).length;
     summary.textContent='';[['รายการกลุ่ม–สัปดาห์',total],['ส่งรายงานแล้ว',submitted],['รอตรวจ',pending],['อนุมัติแล้ว',approved],['ส่งกลับแก้ไข',revision],['ยังไม่ส่ง (เปิดรับ)',notSubmittedOpen],['ไม่มีรายงาน (ปิดรับ)',noReportClosed]].forEach(([l,v])=>summary.append(metric(l,v)));
-    reportCards.textContent='';const shown=selectedRows();
+    reportCards.textContent='';const oldReadingToolbar=review.querySelector('.reading-workspace-toolbar');if(oldReadingToolbar)oldReadingToolbar.remove();const shown=selectedRows();
     if(!shown.length){reportCards.append(el('p',{},'ไม่พบรายงานตามเงื่อนไขที่เลือก'));return;}
     shown.forEach(r=>{
-      const card=el('div',{className:'notice'});
+      const card=el('div',{className:'notice reading-workspace-card'});card.dataset.readingTitle='สัปดาห์ '+r.weekNo+' · '+r.groupName;
       card.append(el('h4',{},'สัปดาห์ที่ '+r.weekNo+' · '+r.weekTitle+' · '+r.groupName));
       const statusLine=el('p',{},'สถานะ: '+progressStatusLabel(r.status)+(r.status==='NOT_SUBMITTED'?(r.weekIsOpen?' · เปิดรับรายงาน':' · สัปดาห์นี้ปิดรับรายงาน'):''));card.append(statusLine);
       card.append(el('p',{},'อาจารย์ที่ปรึกษา: '+(r.advisorName||'ยังไม่ได้กำหนด')));
@@ -1279,6 +1282,7 @@ async function renderAdminProgressManagement(){
       reportCards.append(card);
     });
   }
+  createReadingToolbar_(review,'.reading-workspace-card');
   [reportWeekFilter,statusFilter].forEach(x=>x.addEventListener('change',renderFilteredReports));search.addEventListener('input',renderFilteredReports);
   review.append(summary,reportCards);a.append(review);
  }catch(e){a.textContent='โหลดการจัดการรายงานความก้าวหน้าไม่สำเร็จ: '+e.message;}
@@ -1292,9 +1296,9 @@ async function renderStudentGrades(){
 
 async function renderFeedback(){
  const a=$('sectionText');a.textContent='กำลังโหลดข้อเสนอแนะ...';
- try{const d=await getStudentResearchDataOrNoGroup();a.textContent='';if(!d.group){a.append(el('div',{className:'notice'},'เมื่อเข้าร่วมกลุ่มแล้ว ข้อเสนอแนะจากอาจารย์ที่ปรึกษาจะแสดงในหน้านี้'));return;}
-  const box=el('div',{className:'notice'});box.append(el('h3',{},'ข้อเสนอแนะจากอาจารย์ที่ปรึกษา · '+d.group.groupName));if(!d.feedback.length)box.append(el('p',{},'ยังไม่มีข้อเสนอแนะจากอาจารย์ที่ปรึกษา'));
-  d.feedback.forEach(x=>{const row=el('div',{className:'admin-row'});row.append(el('div',{},x.comment+'\n'+(x.createdAt?new Date(x.createdAt).toLocaleString('th-TH'):'')));box.append(row)});a.append(box);
+ try{const d=await getStudentResearchDataOrNoGroup();a.textContent='';if(!d.group){a.append(el('div',{className:'notice'},'เมื่อเข้าร่วมกลุ่มแล้ว ข้อเสนอแนะจากอาจารย์ที่ปรึกษาและอาจารย์ประจำวิชาจะแสดงในหน้านี้'));return;}
+  const box=el('div',{className:'notice'});box.append(el('h3',{},'ข้อเสนอแนะจากอาจารย์ที่ปรึกษาและอาจารย์ประจำวิชา · '+d.group.groupName));if(!d.feedback.length)box.append(el('p',{},'ยังไม่มีข้อเสนอแนะ'));
+  d.feedback.forEach(x=>{const row=el('div',{className:'admin-row'});const type=String(x.relatedType||'').toUpperCase();const source=type.startsWith('COURSE_COORDINATOR_')?'อาจารย์ประจำวิชา':'อาจารย์ที่ปรึกษา';const body=el('div',{});body.append(el('strong',{},source),el('p',{},String(x.comment||'')),el('small',{},x.createdAt?new Date(x.createdAt).toLocaleString('th-TH'):''));row.append(body);box.append(row)});a.append(box);
  }catch(e){a.textContent='โหลดข้อเสนอแนะไม่สำเร็จ: '+e.message;}
 }
 
@@ -1321,7 +1325,7 @@ async function renderAdvisorOverview(){
   metric('งานใหม่ / รอตรวจ',pendingReports.length+pendingTopics.length,'รายงานและหัวข้อวิจัย', 'danger',()=>openAdvisorMenu_('งานของฉัน'));
   metric('กลุ่มที่ปรึกษา',metrics.assignedGroups||groups.length,'กลุ่มที่ได้รับมอบหมาย','primary',()=>openAdvisorMenu_('กลุ่มที่ปรึกษา'));
   metric('งานเกินกำหนด',metrics.overdueTasks||0,'กำหนดส่งจริงที่เลยกำหนด', 'danger',()=>openAdvisorMenu_('กลุ่มที่ปรึกษา'));
-  metric('ให้คำปรึกษาแล้ว',d.dashboardMetrics?.meetingsRecorded||metrics.meetingsRecorded||0,'จำนวนครั้งไม่ซ้ำตามกลุ่มและครั้ง', 'success',()=>openAdvisorMenu_('การให้คำปรึกษ'));
+  metric('ให้คำปรึกษาแล้ว',d.dashboardMetrics?.meetingsRecorded||metrics.meetingsRecorded||0,'จำนวนครั้งไม่ซ้ำตามกลุ่มและครั้ง', 'success',()=>openAdvisorMenu_('การให้คำปรึกษา'));
   metric('Feedback',metrics.feedbackProvided||0,'ข้อเสนอแนะที่บันทึกแล้ว','success',()=>openAdvisorMenu_('งานของฉัน'));
   root.append(cards);
   const section=el('section',{className:'advisor-panel'});
@@ -1341,6 +1345,33 @@ async function renderAdvisorOverview(){
   table.append(tbody);tableWrap.append(table);groupSection.append(tableWrap);if(!groups.length)groupSection.append(el('div',{className:'advisor-empty'},'ยังไม่มีกลุ่มที่ได้รับมอบหมาย'));root.append(groupSection);a.append(root);
  }catch(e){a.textContent='โหลดภาพรวมอาจารย์ที่ปรึกษาไม่สำเร็จ: '+e.message;}
 }
+
+function resetReadingWorkspace_(){document.body.classList.remove('ssrl-reading-focus');}
+function createReadingToolbar_(container,cardSelector){
+ const old=container.querySelector('.reading-workspace-toolbar');if(old)old.remove();
+ const cards=Array.from(container.querySelectorAll(cardSelector));if(!cards.length)return null;
+ const bar=el('section',{className:'reading-workspace-toolbar','aria-label':'เครื่องมือช่วยอ่านงาน'});
+ bar.append(el('strong',{},'เครื่องมือช่วยอ่าน'));
+ const jump=el('select',{className:'reading-workspace-jump','aria-label':'สารบัญงาน'});
+ jump.append(el('option',{value:''},'สารบัญ · เลือกหัวข้อ'));
+ cards.forEach((card,i)=>{const label=String(card.dataset.readingTitle||card.querySelector('h4,h3')?.textContent||('ส่วนที่ '+(i+1))).trim().slice(0,120);card.id='ssrl-reading-card-'+i;jump.append(el('option',{value:card.id},(i+1)+'. '+label));});
+ jump.addEventListener('change',()=>{const target=cards.find(x=>x.id===jump.value);if(target){target.scrollIntoView({behavior:'smooth',block:'start'});target.classList.add('reading-workspace-highlight');setTimeout(()=>target.classList.remove('reading-workspace-highlight'),1200)}});
+ const minus=el('button',{type:'button',className:'secondary reading-workspace-small','aria-label':'ลดขนาดตัวอักษร'},'A−');
+ const plus=el('button',{type:'button',className:'secondary reading-workspace-small','aria-label':'เพิ่มขนาดตัวอักษร'},'A+');
+ const spacing=el('select',{className:'reading-workspace-spacing','aria-label':'ระยะบรรทัด'});
+ [['1.6','ปกติ'],['1.85','โปร่ง'],['2.1','โปร่งมาก']].forEach(([v,l])=>spacing.append(el('option',{value:v},'บรรทัด '+l)));
+ const focus=el('button',{type:'button',className:'secondary reading-workspace-focus'},'โหมดอ่านเต็มจอ');
+ const exit=el('button',{type:'button',className:'secondary reading-workspace-exit hidden'},'ออกจากโหมดอ่าน');
+ let size=18,line=1.85;try{size=Number(localStorage.getItem('ssrl_reading_font_size'))||18;line=Number(localStorage.getItem('ssrl_reading_line_height'))||1.85}catch(e){}
+ const apply=()=>{container.style.setProperty('--rw-font-size',size+'px');container.style.setProperty('--rw-line-height',String(line));};spacing.value=String(line);apply();
+ minus.addEventListener('click',()=>{size=Math.max(16,size-1);apply();try{localStorage.setItem('ssrl_reading_font_size',String(size))}catch(e){}});
+ plus.addEventListener('click',()=>{size=Math.min(24,size+1);apply();try{localStorage.setItem('ssrl_reading_font_size',String(size))}catch(e){}});
+ spacing.addEventListener('change',()=>{line=Number(spacing.value)||1.85;apply();try{localStorage.setItem('ssrl_reading_line_height',String(line))}catch(e){}});
+ const setFocus=on=>{document.body.classList.toggle('ssrl-reading-focus',on);focus.classList.toggle('hidden',on);exit.classList.toggle('hidden',!on);focus.setAttribute('aria-pressed',String(on));};
+ focus.addEventListener('click',()=>setFocus(true));exit.addEventListener('click',()=>setFocus(false));
+ bar.append(jump,minus,plus,spacing,focus,exit);container.insertBefore(bar,container.firstChild);return bar;
+}
+
 async function renderAdvisorReview(groupFilter){
  const a=$('sectionText');a.textContent='กำลังโหลดงานที่ต้องตรวจ...';
  try{
@@ -1363,7 +1394,7 @@ async function renderAdvisorReview(groupFilter){
    const panelHead=el('div',{className:'advisor-panel-heading'});panelHead.append(el('h3',{},g.groupName||'กลุ่มวิจัย'),el('span',{className:'advisor-group-meta'},'สมาชิก '+(g.memberCount||0)+' คน'));box.append(panelHead);
    const topicList=(d.topics||[]).filter(t=>String(t.reviewStatus||'').toUpperCase()==='PENDING');
    topicList.forEach(t=>{
-    const card=el('article',{className:'advisor-review-card advisor-task-new'});
+    const card=el('article',{className:'advisor-review-card advisor-task-new'});card.dataset.readingTitle='หัวข้อวิจัย · '+(t.titleTh||'ยังไม่ระบุชื่อเรื่อง');
     card.append(el('div',{className:'advisor-review-card-head'},el('span',{className:'advisor-status advisor-status-danger'},'ใหม่ · รอตรวจ'),el('span',{className:'advisor-group-meta'},'หัวข้อวิจัย V'+t.versionNo)));
     card.append(el('h4',{},t.titleTh||'ยังไม่ระบุชื่อเรื่อง'));
     if(t.titleEn)card.append(el('p',{},'ชื่อเรื่องภาษาอังกฤษ: '+t.titleEn));
@@ -1377,7 +1408,7 @@ async function renderAdvisorReview(groupFilter){
    const reports=(d.progress||[]).slice().sort((x,y)=>new Date(y.submittedAt||0)-new Date(x.submittedAt||0));
    reports.forEach(r=>{
     const st=String(r.status||'').toUpperCase(),isPending=['SUBMITTED','RESUBMITTED'].includes(st),isReturned=st==='REVISION_REQUIRED',isDone=st==='APPROVED';
-    const card=el('article',{className:'advisor-review-card '+(isPending?'advisor-task-new':isReturned?'advisor-task-returned':'advisor-task-done')});
+    const card=el('article',{className:'advisor-review-card '+(isPending?'advisor-task-new':isReturned?'advisor-task-returned':'advisor-task-done')});card.dataset.readingTitle='รายงานความก้าวหน้า · สัปดาห์ '+r.weekNo;
     card.append(el('div',{className:'advisor-review-card-head'},el('span',{className:'advisor-status '+(isPending?'advisor-status-danger':isReturned?'advisor-status-warning':'advisor-status-success')},isPending?(st==='RESUBMITTED'?'ส่งแก้ไขใหม่ · รอตรวจ':'ใหม่ · รอตรวจ'):isReturned?'ส่งกลับแก้ไข':'ตรวจแล้ว'),el('span',{className:'advisor-group-meta'},'รายงานสัปดาห์ '+r.weekNo)));
     card.append(el('h4',{},'รายงานความก้าวหน้า'));
     card.append(el('p',{},'ส่งเมื่อ '+(r.submittedAt?new Date(r.submittedAt).toLocaleString('th-TH'):'ไม่ระบุวันที่')));
@@ -1396,8 +1427,44 @@ async function renderAdvisorReview(groupFilter){
    if(d.files&&d.files.length){const docs=el('details',{className:'advisor-document-list'});docs.append(el('summary',{},'เอกสารโครงร่าง ('+d.files.length+')'));d.files.forEach(file=>{const row=el('p');row.append(el('span',{},(file.chapter||'เอกสาร')+' · '+(file.fileName||'ไฟล์')+' '));if(file.url)row.append(el('a',{href:file.url,target:'_blank',rel:'noopener noreferrer'},'เปิดเอกสาร'));docs.append(row)});box.append(docs)}
    root.append(box);
   });
+  createReadingToolbar_(root,'.advisor-review-card');
   a.append(root);
  }catch(e){a.textContent='โหลดงานของฉันไม่สำเร็จ: '+e.message;}
+}
+
+async function renderCoordinatorReviewWorkspace(){
+ const area=$('sectionText');area.textContent='กำลังโหลดรายการกลุ่มวิจัย...';
+ try{
+  const result=await callApi('apiAdminGetCoordinatorReviewGroups',sessionToken),groups=Array.isArray(result.groups)?result.groups:[];
+  area.textContent='';
+  const root=el('div',{className:'coordinator-review-workspace'});
+  const search=el('input',{type:'search',className:'coordinator-review-search',placeholder:'ค้นหาชื่อกลุ่ม หัวข้อ หรืออาจารย์ที่ปรึกษา','aria-label':'ค้นหากลุ่มวิจัย'}),list=el('div',{className:'coordinator-review-groups'});
+  root.append(search,list);area.append(root);const entries=[];
+  const statusLabel=(status,type)=>{const s=String(status||'').trim().toUpperCase();if(type==='TOPIC')return ({PENDING:'Advisor รอตรวจ',APPROVED:'Advisor เห็นชอบ',ADVISOR_APPROVED:'Advisor เห็นชอบ',REVISION_REQUIRED:'Advisor ให้ปรับปรุง',REJECTED:'Advisor ไม่เห็นชอบ'}[s]||s||'ส่งแล้ว');return ({SUBMITTED:'Advisor รอตรวจ',RESUBMITTED:'ส่งแก้ไขใหม่ · Advisor รอตรวจ',APPROVED:'Advisor ตรวจแล้ว',REVISION_REQUIRED:'Advisor ส่งกลับแก้ไข'}[s]||s||'ส่งแล้ว');};
+  const renderFeedbackList=(container,data)=>{container.textContent='';const rows=Array.isArray(data.feedback)?data.feedback:[];if(!rows.length){container.append(el('p',{className:'coordinator-review-empty'},'ยังไม่มีข้อเสนอแนะที่บันทึกไว้'));return;}rows.forEach(x=>{const type=String(x.relatedType||'').toUpperCase(),source=type.startsWith('COURSE_COORDINATOR_')?'อาจารย์ประจำวิชา':'อาจารย์ที่ปรึกษา',item=el('article',{className:'coordinator-review-feedback-item'});item.append(el('strong',{},source),el('p',{},String(x.comment||'')),el('small',{},x.createdAt?new Date(x.createdAt).toLocaleString('th-TH'):''));container.append(item);});};
+  const addFeedbackForm=(card,data,groupId,relatedType,relatedId)=>{const form=el('form',{className:'coordinator-review-feedback-form'}),input=el('textarea',{rows:'3',maxLength:'3000',required:'required',placeholder:'ข้อเสนอแนะระดับรายวิชา (5–3,000 ตัวอักษร)'}),button=el('button',{type:'submit',className:'secondary'},'บันทึกข้อเสนอแนะ');form.append(el('label',{},'ข้อเสนอแนะจากอาจารย์ประจำวิชา'),input,button);form.addEventListener('submit',async event=>{event.preventDefault();const comment=input.value.trim();if(comment.length<5||comment.length>3000){showOperationStatus('ข้อเสนอแนะต้องมีความยาว 5–3,000 ตัวอักษร',true);input.focus();return;}button.disabled=true;try{const response=await callApi('apiAdminAddCoordinatorFeedback',sessionToken,{groupId,relatedType,relatedId,comment});showOperationStatus(response.message||'บันทึกข้อเสนอแนะแล้ว');data.feedback.unshift({feedbackId:response.feedbackId,relatedType:'COURSE_COORDINATOR_'+relatedType,relatedId,comment,createdBy:currentDashboard.user.userId,createdAt:new Date().toISOString()});input.value='';const feedbackList=card.closest('.coordinator-review-detail').querySelector('.coordinator-review-feedback-list');if(feedbackList)renderFeedbackList(feedbackList,data);}catch(error){showOperationStatus(error.message||String(error),true);}finally{button.disabled=false;}});card.append(form);};
+  const makeCard=(title,subtitle,bodyLines,groupId,relatedType,relatedId,data)=>{const card=el('article',{className:'advisor-review-card coordinator-review-card'});card.dataset.readingTitle=title;card.append(el('div',{className:'advisor-review-card-head'},el('span',{className:'advisor-status'},subtitle)),el('h4',{},title));const content=el('div',{className:'advisor-review-content'});bodyLines.forEach(line=>content.append(el('p',{},line)));card.append(content);addFeedbackForm(card,data,groupId,relatedType,relatedId);return card;};
+  groups.forEach(g=>{
+   const groupCard=el('section',{className:'coordinator-review-group'}),details=el('details',{className:'coordinator-review-details'}),summary=el('summary',{});
+   summary.append(el('strong',{},g.groupName||'กลุ่มวิจัย'),el('span',{className:'coordinator-review-group-meta'},'Advisor: '+((g.advisorNames||[]).join(', ')||'ยังไม่ได้แต่งตั้ง')+(g.topicTh?' · '+g.topicTh:'')));
+   details.append(summary);const body=el('div',{className:'coordinator-review-detail'});details.append(body);groupCard.append(details);list.append(groupCard);
+   entries.push({card:groupCard,searchText:[g.groupName,g.topicTh,g.topicEn,(g.advisorNames||[]).join(' ')].join(' ').toLocaleLowerCase()});
+   let loaded=false,loading=false;
+   details.addEventListener('toggle',async()=>{if(!details.open||loaded||loading)return;loading=true;body.textContent='กำลังโหลดงานที่ส่งแล้ว...';try{
+    const data=await callApi('apiAdminGetCoordinatorReviewSubmission',sessionToken,g.groupId);body.textContent='';
+    const topicRows=Array.isArray(data.topics)?data.topics:[],progressRows=Array.isArray(data.progress)?data.progress:[],fileRows=Array.isArray(data.files)?data.files:[],submissionCount=topicRows.length+progressRows.length+fileRows.length;
+    body.append(el('p',{className:'coordinator-review-submission-count'},'รายการที่ส่งแล้ว '+submissionCount+' รายการ · หัวข้อวิจัย '+topicRows.length+' · รายงานความก้าวหน้า '+progressRows.length+' · เอกสาร '+fileRows.length));
+    topicRows.forEach(t=>body.append(makeCard('หัวข้อวิจัย V'+t.versionNo+' · '+(t.titleTh||'ยังไม่ระบุชื่อเรื่อง'),statusLabel(t.reviewStatus||t.status,'TOPIC'),[t.titleEn?'ชื่อเรื่องภาษาอังกฤษ: '+t.titleEn:'','ปัญหาวิจัย: '+(t.problem||'—'),'วัตถุประสงค์: '+(t.objectives||'—'),'ความสำคัญ: '+(t.significance||'—'),'ส่งเมื่อ: '+(t.submittedAt?new Date(t.submittedAt).toLocaleString('th-TH'):'ไม่ระบุวันที่'),t.reviewComment?'ข้อเสนอแนะจาก Advisor: '+t.reviewComment:''].filter(Boolean),g.groupId,'RESEARCH_TOPIC',t.versionId,data)));
+    progressRows.forEach(r=>body.append(makeCard('รายงานความก้าวหน้า · สัปดาห์ '+r.weekNo,statusLabel(r.status,'PROGRESS'),[r.milestone?'หัวข้อประจำสัปดาห์: '+r.milestone:'','ผลการดำเนินงาน: '+(r.workCompleted||'—'),'ปัญหา/อุปสรรค: '+(r.problems||'—'),'แผนดำเนินงานต่อไป: '+(r.nextActions||'—'),'ส่งเมื่อ: '+(r.submittedAt?new Date(r.submittedAt).toLocaleString('th-TH'):'ไม่ระบุวันที่'),r.reviewComment?'ข้อเสนอแนะจาก Advisor: '+r.reviewComment:''].filter(Boolean),g.groupId,'PROGRESS_REPORT',r.reportId,data)));
+    fileRows.forEach(f=>{const card=el('article',{className:'advisor-review-card coordinator-review-card'});card.dataset.readingTitle=(f.chapter||'เอกสารโครงร่าง')+' · '+(f.fileName||'ไฟล์');card.append(el('div',{className:'advisor-review-card-head'},el('span',{className:'advisor-status'},'เอกสารที่ส่งแล้ว')),el('h4',{},(f.chapter||'เอกสารโครงร่าง')+' · '+(f.fileName||'ไฟล์')));if(f.notes)card.append(el('div',{className:'advisor-review-content'},el('p',{},'หมายเหตุ: '+f.notes)));const safeUrl=/^https:\/\/(drive|docs)\.google\.com\//i.test(String(f.url||''))?String(f.url):'';if(safeUrl)card.append(el('a',{href:safeUrl,target:'_blank',rel:'noopener noreferrer',className:'coordinator-review-open-file'},'เปิดเอกสารใน Google Drive'));card.append(el('p',{},'อัปโหลดเมื่อ: '+(f.uploadedAt?new Date(f.uploadedAt).toLocaleString('th-TH'):'ไม่ระบุวันที่')));addFeedbackForm(card,data,g.groupId,'PROPOSAL_FILE',f.fileId);body.append(card);});
+    if(!submissionCount)body.append(el('div',{className:'coordinator-review-empty'},'กลุ่มนี้ยังไม่มีงานที่ส่งแล้วให้เปิดอ่าน'));
+    const feedbackBox=el('section',{className:'coordinator-review-feedback'});feedbackBox.append(el('h4',{},'ข้อเสนอแนะที่บันทึกไว้'));const feedbackList=el('div',{className:'coordinator-review-feedback-list'});feedbackBox.append(feedbackList);renderFeedbackList(feedbackList,data);body.append(feedbackBox);
+    createReadingToolbar_(root,'.coordinator-review-card');loaded=true;
+   }catch(error){body.textContent='โหลดงานของกลุ่มนี้ไม่สำเร็จ: '+(error.message||String(error));}finally{loading=false;}});
+  });
+  if(!groups.length)list.append(el('div',{className:'coordinator-review-empty'},'ยังไม่มีกลุ่มวิจัยที่ใช้งานอยู่'));
+  search.addEventListener('input',()=>{const q=String(search.value||'').trim().toLocaleLowerCase();entries.forEach(x=>{x.card.hidden=!!q&&!x.searchText.includes(q);});});
+ }catch(error){area.textContent='โหลดพื้นที่ตรวจงานรายวิชาไม่สำเร็จ: '+(error.message||String(error));}
 }
 
 async function renderOverview(){

@@ -1171,3 +1171,30 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 - Changed files: `project/gas-source/10_AuthAndUserAdministration.gs`, `project/frontend/Index.html`, `project/frontend/Client.html`, `project/gas-source/00_AppConfigAndEntry.gs`, `project/STATUS.md`.
 - No schema/sheet/migration change. `setup.gs` unchanged. No GAS sync, deployment, or Production data change.
 - Static V8 parse of changed GAS module and Client script: PASS; API definition/call consistency and duplicate HTML IDs: PASS. Apps Script runtime, MailApp, OTP end-to-end, concurrency/rate-limit, browser regression, performance, and UAT: NOT TESTED.
+ 
+## 2026-12-02 — Phase 1 Reading Workspace (Approved / Implementation branch)
+
+- User approved Phase 1 Readability Improvement for Advisor and Course Coordinator.
+- Branch: `feature/phase1-reading-workspace`, based on `feature/student-login-id-account-management` so the preceding student account/password-reset work is retained in the branch lineage.
+- Implemented frontend reading controls in the existing Advisor Review and Course Coordinator Progress Management views: contents dropdown/jump to each Advisor topic/progress submission card, Coordinator progress report card, and Advisor meeting report history; font size A−/A+ (16–24 px), line-height presets (1.6 / 1.85 / 2.1), and focused reading layout with exit control. Font size and line-height preferences are saved in browser localStorage.
+- Existing Advisor topic/progress review controls and Course Coordinator report review/feedback/deadline controls remain in their current cards. No new API, schema, sheet, migration, assessment score, or workflow was added.
+- Frontend files changed: `project/frontend/Client.html`, `project/frontend/Styles.html`. Loader pin changed in `project/gas-source/00_AppConfigAndEntry.gs` to immutable frontend commit `13f4702ef9aea4db0ea83b6cef281ef73fe59356`.
+- `project/gas-source/setup.gs` was not modified. No GAS synchronization, deployment, or Production data changes.
+- Static code review: implementation anchors and toolbar call sites for Advisor review, Coordinator progress management, and Advisor meeting history present. Syntax validation, browser rendering, keyboard/accessibility regression, performance measurements, GAS runtime, and TEST/UAT: NOT TESTED.
+- Proposed PR: draft, PR #7 (Draft): target `feature/student-login-id-account-management` to isolate this approved readability feature from the parent account-management PR. No merge or deployment.
+
+
+## 2026-12-02 — Phase 2 R4 Course Coordinator Review Workspace (Approved / Draft PR)
+
+- Owner confirmed Course Coordinator may open/read submitted work and provide course-level feedback only. No approve/reject/return-for-revision controls and no change to Advisor review status or decision.
+- Implemented in the existing feature/phase1-reading-workspace branch as an incremental R4 feature, retaining the Phase 1 reading controls and earlier account-management source lineage.
+- Added ADMIN/Course Coordinator menu “ตรวจงานรายวิชา”; active group metadata loads first, and submitted work is loaded only when a group is expanded.
+- Read-only details include submitted research-topic versions, submitted progress reports, and active proposal files, with the existing Advisor review status/comment.
+- Added ADMIN-only feedback endpoint with server-side group and submitted-artifact validation. Reuses existing ADVISOR_FEEDBACK sheet with COURSE_COORDINATOR_* related types; no new sheet, schema, or migration. Student “ข้อเสนอแนะ” identifies feedback source.
+- Added reading toolbar to Coordinator submission cards, reusing Phase 1 font-size, line-height, contents navigation, and focus mode.
+- Frontend immutable commit pin: dceb3466182a814f0d746b022f156417384887ff; loader pin updated in 00_AppConfigAndEntry.gs. Client and Styles CRLF preserved. Removed the three redundant intro text elements from Coordinator review page (duplicate heading, explanatory sentence, and note callout); group search/list and review actions remain. Also corrected Advisor menu label from “การให้คำปรึกษ” to “การให้คำปรึกษา” in backend menu data and Client route/shortcut; the meeting-record page remains distinct from progress-report review.
+- Changed files: project/gas-source/50_Assessment.gs, project/gas-source/80_WorkspaceFeedbackAndMigrations.gs, project/gas-source/10_AuthAndUserAdministration.gs, project/frontend/Client.html, project/frontend/Styles.html, project/gas-source/00_AppConfigAndEntry.gs, project/STATUS.md, docs/4084901_PROJECT_DEVELOPMENT_MASTER_PLAN.md.
+- Static validation PASS: 13 GAS modules parse; 95 API definitions are unique with no duplicates; 84 unique literal Client callApi names have no missing backend API; the 3 new Coordinator APIs are defined and called; Client JavaScript parses; pinned Client/Styles blobs match immutable frontend commit dceb3466182a814f0d746b022f156417384887ff; setup.gs SHA is unchanged. Source inspection confirms ADMIN-only endpoints and group/submission ownership checks. GAS runtime, browser rendering, feedback persistence, performance measurement, and TEST/UAT: NOT TESTED.
+- setup.gs unchanged (SHA 299203df5478e0a220c7dda6c2b57f7df7c4ca23). No GAS synchronization, deployment, or Production data changes. PR #7 is Draft and targets feature/student-login-id-account-management (stacked on PR #6 to keep account-management changes out of this diff); not merged.
+- Next Action: owner review of Draft PR #7; after approval, sync the changed source/pin to the existing TEST environment and run Coordinator UAT. Do not create another GAS/Sheet. Test menu visibility, group search, submitted topic/progress/file reading, feedback save and Student Feedback visibility, unchanged Advisor status, non-ADMIN denial, and invalid group/artifact rejection. Then continue R5 Action Queue/Notification by auditing existing counts/deep links/email queue first.
+
