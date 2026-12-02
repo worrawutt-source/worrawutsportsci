@@ -474,6 +474,15 @@ body.ssrl-reading-focus .reading-workspace-toolbar{top:0}
 .reading-workspace-card{scroll-margin-top:110px}
 .meeting-report-history-card p{font-size:var(--rw-font-size,18px);line-height:var(--rw-line-height,1.85);overflow-wrap:anywhere}
 
+/* Compact advisor meeting attendance controls */
+.meeting-attendance-roster{display:grid;gap:6px;margin:10px 0}
+.meeting-attendance-row{display:flex;align-items:center;gap:8px;min-height:30px;padding:5px 8px;border:1px solid var(--border-color,#dce5ed);border-radius:6px;background:#fff}
+.meeting-attendance-student-name{flex:1;min-width:0;font-size:14px;line-height:1.35}
+.meeting-attendance-checkbox{appearance:auto!important;-webkit-appearance:checkbox!important;width:15px!important;height:15px!important;min-width:15px!important;min-height:15px!important;margin:0!important;padding:0!important;flex:0 0 15px;accent-color:#1d4968;cursor:pointer}
+.meeting-attendance-status{font-size:12px;font-weight:600;min-width:62px;text-align:right}
+.meeting-attendance-status.is-present{color:#16734a}
+.meeting-attendance-status.is-absent{color:#9a5a16}
+.advisor-document-review-card{scroll-margin-top:90px}
 /* Course Coordinator read-only submission review workspace */
 .coordinator-review-workspace{display:grid;gap:14px}
 .coordinator-review-search{width:100%;max-width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
