@@ -227,7 +227,7 @@ function apiAdminReviewAdvisorInvitation(token,invitationId,decision){
   const lock=LockService.getScriptLock();lock.waitLock(60000);
   try{
     const row=readObjectsFresh_('ADVISOR_INVITATIONS').find(x=>x.INVITATION_ID===invitationId&&x.STATUS==='ACCEPTED');
-    if(!row)throw new Error('ไม่พบคำเชิญที่อาจารย์ตอบรับและตั้งรหัสผ่านแล้ว');
+    if(!row)throw new Error('ไม่พบคำเชิญที่อาจารย์ตอบรับแล้ว');
     const sh=sheet_('ADVISOR_INVITATIONS'),headers=SCHEMA.ADVISOR_INVITATIONS;
     const set=(key,value)=>sh.getRange(row._row,headers.indexOf(key)+1).setValue(value);
     if(decision==='REJECT'){
