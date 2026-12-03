@@ -108,24 +108,31 @@ function diagnoseLatestAdvisorInvitation_(){
   };
 }
 
+/**
+ * Resolve an invitation email to an existing Advisor account or a first-time account.
+ * Existing accounts must be active and email-verified; never replace their credentials.
+ */
+function getAdvisorInviteAccount_(email){
+  const normalized=normalizeEmail_(email);
+  const matches=readObjectsFresh_('SYS_USERS').filter(u=>normalizeEmail_(u.EMAIL)===normalized);
+  if(matches.length>1)throw new Error('พบหลายบัญชีที่ใช้อีเมลนี้ กรุณาติดต่อ Admin เพื่อตรวจสอบก่อนส่งคำเชิญ');
+  if(!matches.length)return {type:'NEW',user:null};
+  const user=matches[0];
+  if(String(user.ROLE_ID||'').toUpperCase()!==ROLE.ADVISOR)throw new Error('อีเมลนี้ถูกใช้กับบัญชีบทบาทอื่น ไม่สามารถใช้เป็นบัญชี Advisor ได้');
+  if(String(user.STATUS||'').toUpperCase()!=='ACTIVE')throw new Error('บัญชีอาจารย์ที่ปรึกษานี้ถูกระงับ กรุณาติดต่อ Admin');
+  if(String(user.EMAIL_VERIFIED||'').toUpperCase()!=='TRUE')throw new Error('บัญชีอาจารย์ที่ปรึกษานี้ยังไม่ได้ยืนยันอีเมล กรุณาติดต่อ Admin');
+  return {type:'EXISTING',user:user};
+}
+
 function respondAdvisorInvitation_(token,decision,password,confirmPassword){
   if(!['ACCEPT','DECLINE'].includes(decision))throw new Error('คำตอบไม่ถูกต้อง');
   const row=findAdvisorInvitationByToken_(token);
-  if(row&&row.STATUS==='ACCEPTED')return {ok:true,alreadyAccepted:true,message:'คำเชิญนี้ได้รับการตอบรับแล้ว ระบบบันทึกรหัสผ่านเรียบร้อย ขณะนี้รอ Admin อนุมัติ'};
+  if(row&&row.STATUS==='ACCEPTED')return {ok:true,alreadyAccepted:true,message:'คำเชิญนี้ได้รับการตอบรับแล้ว ขณะนี้รอ Admin อนุมัติการแต่งตั้ง'};
   if(!row||row.STATUS!=='INVITED')throw new Error('คำเชิญนี้ถูกใช้แล้วหรือหมดอายุ');
-  let salt='',hash='';
-  if(decision==='ACCEPT'){
-    const p=String(password||''),confirm=String(confirmPassword||'');
-    validatePassword_(p);
-    if(p!==confirm)throw new Error('รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน');
-    salt=Utilities.getUuid()+Utilities.getUuid();
-    hash=hashPassword_(p,salt);
-  }
   const lock=LockService.getScriptLock();lock.waitLock(60000);
   try{
-    const fresh=readObjectsFresh_('ADVISOR_INVITATIONS').find(x=>x.INVITATION_ID===row.INVITATION_ID&&['INVITED','ACCEPTED'].includes(x.STATUS)&&new Date(x.EXPIRES_AT)>new Date());
+    const fresh=readObjectsFresh_('ADVISOR_INVITATIONS').find(x=>x.INVITATION_ID===row.INVITATION_ID&&x.STATUS==='INVITED'&&new Date(x.EXPIRES_AT)>new Date());
     if(!fresh)throw new Error('คำเชิญนี้ถูกตอบไปแล้วหรือหมดอายุ');
-    if(fresh.STATUS==='ACCEPTED')return {ok:true,alreadyAccepted:true,message:'คำเชิญนี้ได้รับการตอบรับแล้ว ระบบบันทึกรหัสผ่านเรียบร้อย ขณะนี้รอ Admin อนุมัติ'};
     const sh=sheet_('ADVISOR_INVITATIONS'),headers=SCHEMA.ADVISOR_INVITATIONS;
     const set=(key,value)=>sh.getRange(fresh._row,headers.indexOf(key)+1).setValue(value);
     if(decision==='DECLINE'){
@@ -133,25 +140,29 @@ function respondAdvisorInvitation_(token,decision,password,confirmPassword){
       logSystem_('ADVISOR_INVITATION_DECLINED','GROUP',fresh.GROUP_ID,{invitationId:fresh.INVITATION_ID,email:fresh.ADVISOR_EMAIL},'EXTERNAL_ADVISOR');
       return {ok:true,message:'ท่านปฏิเสธคำเชิญแล้ว'};
     }
-    set('STATUS','ACCEPTED');set('RESPONDED_AT',new Date());set('RESPONSE_NOTE','อาจารย์ตอบรับและตั้งรหัสผ่านแล้ว');
-    set('PASSWORD_SALT',salt);set('PASSWORD_HASH',hash);
-    SpreadsheetApp.flush();
-
-    // Email notification is best-effort: mail quota/permission errors must not
-    // turn a successfully stored acceptance into a failed browser response.
+    const account=getAdvisorInviteAccount_(fresh.ADVISOR_EMAIL);
+    let salt='',hash='',responseNote='',confirmationBody='',successMessage='';
+    if(account.type==='EXISTING'){
+      responseNote='อาจารย์ตอบรับโดยใช้บัญชี Advisor เดิม';
+      confirmationBody='ระบบได้รับการตอบรับคำเชิญแล้ว ท่านไม่จำเป็นต้องตั้งรหัสผ่านใหม่ กรุณาใช้บัญชีอีเมลและรหัสผ่านเดิมเพื่อเข้าสู่ระบบหลัง Admin อนุมัติการแต่งตั้ง';
+      successMessage='ตอบรับคำเชิญเรียบร้อยแล้ว โดยใช้บัญชีและรหัสผ่านเดิม ขณะนี้รอ Admin อนุมัติการแต่งตั้ง';
+    }else{
+      const p=String(password||''),confirm=String(confirmPassword||'');
+      validatePassword_(p);
+      if(p!==confirm)throw new Error('รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน');
+      salt=Utilities.getUuid()+Utilities.getUuid();hash=hashPassword_(p,salt);
+      responseNote='อาจารย์ตอบรับและตั้งรหัสผ่านครั้งแรกแล้ว';
+      confirmationBody='ระบบได้รับการตอบรับคำเชิญและบันทึกข้อมูลสำหรับสร้างบัญชีครั้งแรกแล้ว ขณะนี้อยู่ระหว่างรอ Admin อนุมัติการแต่งตั้ง';
+      successMessage='ตอบรับคำเชิญและตั้งรหัสผ่านครั้งแรกเรียบร้อยแล้ว ขณะนี้รอ Admin อนุมัติการแต่งตั้ง';
+    }
+    set('STATUS','ACCEPTED');set('RESPONDED_AT',new Date());set('RESPONSE_NOTE',responseNote);
+    set('PASSWORD_SALT',salt);set('PASSWORD_HASH',hash);SpreadsheetApp.flush();
     let emailSent=true,emailError='';
-    try{
-      MailApp.sendEmail({to:fresh.ADVISOR_EMAIL,subject:'ยืนยันการตอบรับคำเชิญแล้ว · '+APP.NAME,body:'เรียน '+fresh.ADVISOR_NAME+'\n\nระบบได้รับการตอบรับคำเชิญและบันทึกรหัสผ่านของท่านแล้ว ขณะนี้อยู่ระหว่างรอ Admin อนุมัติการแต่งตั้ง เมื่อได้รับอนุมัติแล้ว ท่านสามารถเข้าสู่ระบบด้วยอีเมลนี้และรหัสผ่านที่ตั้งไว้'});
-    }catch(mailErr){
-      emailSent=false;
-      emailError=String(mailErr&&mailErr.message||mailErr);
-    }
-    try{
-      logSystem_('ADVISOR_INVITATION_ACCEPTED','GROUP',fresh.GROUP_ID,{invitationId:fresh.INVITATION_ID,email:fresh.ADVISOR_EMAIL,confirmationEmailSent:emailSent,emailError:emailError},'EXTERNAL_ADVISOR');
-    }catch(logErr){
-      console.error('ADVISOR_INVITATION_ACCEPTED log failed: '+String(logErr&&logErr.message||logErr));
-    }
-    return {ok:true,message:'ตั้งรหัสผ่านและตอบรับคำเชิญเรียบร้อยแล้ว ขณะนี้รอ Admin อนุมัติการแต่งตั้ง'+(emailSent?'':' (ระบบบันทึกการตอบรับแล้ว แต่ส่งอีเมลยืนยันไม่สำเร็จ)')};
+    try{MailApp.sendEmail({to:fresh.ADVISOR_EMAIL,subject:'ยืนยันการตอบรับคำเชิญแล้ว · '+APP.NAME,body:'เรียน '+fresh.ADVISOR_NAME+'\n\n'+confirmationBody});}
+    catch(mailErr){emailSent=false;emailError=String(mailErr&&mailErr.message||mailErr);}
+    try{logSystem_('ADVISOR_INVITATION_ACCEPTED','GROUP',fresh.GROUP_ID,{invitationId:fresh.INVITATION_ID,email:fresh.ADVISOR_EMAIL,accountType:account.type,confirmationEmailSent:emailSent,emailError:emailError},'EXTERNAL_ADVISOR');}
+    catch(logErr){console.error('ADVISOR_INVITATION_ACCEPTED log failed: '+String(logErr&&logErr.message||logErr));}
+    return {ok:true,message:successMessage+(emailSent?'':' (บันทึกการตอบรับแล้ว แต่ส่งอีเมลยืนยันไม่สำเร็จ)')};
   }finally{lock.releaseLock();}
 }
 function apiStudentNominateAdvisor(token,advisorName,advisorEmail){
@@ -163,48 +174,31 @@ function apiStudentNominateAdvisor(token,advisorName,advisorEmail){
   const name=String(advisorName||'').trim(),email=normalizeEmail_(advisorEmail);
   if(name.length<3||name.length>150)throw new Error('กรุณากรอกชื่อ–นามสกุลอาจารย์ให้ถูกต้อง');
   validateEmail_(email);
-
   const lock=LockService.getScriptLock();lock.waitLock(60000);
   let invitationId='',invitationRow=0,inviteSheet;
   try{
+    const account=getAdvisorInviteAccount_(email);
     const invitations=readObjectsFresh_('ADVISOR_INVITATIONS').filter(x=>String(x.GROUP_ID)===String(me.GROUP_ID));
     const active=invitations.find(x=>['ACCEPTED','APPROVED'].includes(String(x.STATUS||'')));
     if(active)throw new Error('กลุ่มนี้มีอาจารย์ที่ตอบรับหรือได้รับการแต่งตั้งแล้ว ไม่สามารถส่งคำเชิญซ้ำได้');
     if(readObjectsFresh_('ADVISOR_ASSIGNMENTS').some(a=>String(a.GROUP_ID)===String(me.GROUP_ID)&&a.STATUS==='APPROVED'))throw new Error('กลุ่มนี้ได้รับมอบหมายอาจารย์ที่ปรึกษาแล้ว');
-
-    // Reuse the existing pending/failed invitation row instead of blocking a resend
-    // or creating duplicate invitation records for the same group.
-    const pending=invitations.filter(x=>['INVITED','EMAIL_FAILED'].includes(String(x.STATUS||'')))
-      .sort((a,b)=>new Date(b.CREATED_AT||0)-new Date(a.CREATED_AT||0))[0]||null;
-    const tokenValue=Utilities.getUuid()+Utilities.getUuid();
-    const expires=new Date(Date.now()+7*24*60*60*1000);
-    inviteSheet=sheet_('ADVISOR_INVITATIONS');
-    const headers=SCHEMA.ADVISOR_INVITATIONS;
+    const pending=invitations.filter(x=>['INVITED','EMAIL_FAILED'].includes(String(x.STATUS||''))).sort((a,b)=>new Date(b.CREATED_AT||0)-new Date(a.CREATED_AT||0))[0]||null;
+    const tokenValue=Utilities.getUuid()+Utilities.getUuid(),expires=new Date(Date.now()+7*24*60*60*1000);
+    inviteSheet=sheet_('ADVISOR_INVITATIONS');const headers=SCHEMA.ADVISOR_INVITATIONS;
     const set=(row,key,value)=>inviteSheet.getRange(row,headers.indexOf(key)+1).setValue(value);
     if(pending){
-      invitationId=String(pending.INVITATION_ID);
-      invitationRow=pending._row;
-      set(invitationRow,'ADVISOR_NAME',name);
-      set(invitationRow,'ADVISOR_EMAIL',email);
-      set(invitationRow,'STATUS','INVITED');
-      set(invitationRow,'TOKEN_HASH',tokenHash_(tokenValue));
-      set(invitationRow,'EXPIRES_AT',expires);
-      set(invitationRow,'CREATED_AT',new Date());
-      set(invitationRow,'CREATED_BY',ctx.user.USER_ID);
-      set(invitationRow,'RESPONDED_AT','');
-      set(invitationRow,'RESPONSE_NOTE','');
-      set(invitationRow,'APPROVED_BY','');
-      set(invitationRow,'APPROVED_AT','');
-      set(invitationRow,'ADVISOR_USER_ID','');
-      set(invitationRow,'PASSWORD_SALT','');
-      set(invitationRow,'PASSWORD_HASH','');
+      invitationId=String(pending.INVITATION_ID);invitationRow=pending._row;
+      set(invitationRow,'ADVISOR_NAME',name);set(invitationRow,'ADVISOR_EMAIL',email);set(invitationRow,'STATUS','INVITED');
+      set(invitationRow,'TOKEN_HASH',tokenHash_(tokenValue));set(invitationRow,'EXPIRES_AT',expires);set(invitationRow,'CREATED_AT',new Date());
+      set(invitationRow,'CREATED_BY',ctx.user.USER_ID);set(invitationRow,'RESPONDED_AT','');set(invitationRow,'RESPONSE_NOTE','');
+      set(invitationRow,'APPROVED_BY','');set(invitationRow,'APPROVED_AT','');set(invitationRow,'ADVISOR_USER_ID','');
+      set(invitationRow,'PASSWORD_SALT','');set(invitationRow,'PASSWORD_HASH','');
     }else{
       invitationId=Utilities.getUuid();
       appendObject_('ADVISOR_INVITATIONS',{INVITATION_ID:invitationId,GROUP_ID:me.GROUP_ID,ADVISOR_NAME:name,ADVISOR_EMAIL:email,STATUS:'INVITED',TOKEN_HASH:tokenHash_(tokenValue),EXPIRES_AT:expires,CREATED_AT:new Date(),CREATED_BY:ctx.user.USER_ID});
       invitationRow=readObjectsFresh_('ADVISOR_INVITATIONS').find(x=>x.INVITATION_ID===invitationId)._row;
     }
     SpreadsheetApp.flush();
-
     const url=ScriptApp.getService().getUrl()+'?advisorInvite='+encodeURIComponent(tokenValue);
     const subject='คำเชิญเป็นอาจารย์ที่ปรึกษางานวิจัยนักศึกษาสาขาวิทยาศาสตร์การกีฬา';
     const groupMembers=readObjectsFresh_('GROUP_MEMBERS').filter(m=>String(m.GROUP_ID)===String(me.GROUP_ID)&&m.STATUS==='ACTIVE');
@@ -214,19 +208,17 @@ function apiStudentNominateAdvisor(token,advisorName,advisorEmail){
       const fullName=st?String(st.FULL_NAME||[st.TITLE,st.FIRST_NAME,st.LAST_NAME].filter(Boolean).join(' ')).trim():'ไม่พบชื่อในทะเบียน';
       return (i+1)+'. '+fullName+' (รหัสนักศึกษา '+String(m.STUDENT_ID||'-')+')';
     });
+    const accountInstruction=account.type==='EXISTING'
+      ?'บัญชีอาจารย์ที่ปรึกษาของท่านมีอยู่ในระบบแล้ว หากตอบรับคำเชิญ ไม่ต้องตั้งรหัสผ่านใหม่ ให้ใช้บัญชีอีเมลและรหัสผ่านเดิม'
+      :'หากตอบรับคำเชิญ กรุณาตั้งรหัสผ่านสำหรับสร้างบัญชีครั้งแรก';
     const body='เรียน '+name+'\n\nนักศึกษาเสนอชื่อท่านเป็นอาจารย์ที่ปรึกษาของกลุ่ม '+group.GROUP_NAME+' ในรายวิชา '+APP.COURSE_CODE+' ภาคการศึกษา '+APP.TERM+
       '\n\nรายชื่อสมาชิกกลุ่ม ('+memberLines.length+' คน)\n'+(memberLines.length?memberLines.join('\n'):'ไม่พบข้อมูลสมาชิกกลุ่ม')+
-      '\n\nกรุณาเปิดลิงก์นี้เพื่อตรวจสอบคำเชิญ ตอบรับหรือปฏิเสธ และหากตอบรับให้ตั้งรหัสผ่านสำหรับเข้าใช้งานระบบ (ลิงก์มีอายุ 7 วันและใช้ได้ครั้งเดียว):\n'+url+
+      '\n\n'+accountInstruction+'\nกรุณาเปิดลิงก์นี้เพื่อตรวจสอบคำเชิญและตอบรับหรือปฏิเสธ (ลิงก์มีอายุ 7 วันและใช้ได้ครั้งเดียว):\n'+url+
       '\n\nการตอบรับยังต้องรอ Admin อนุมัติการแต่งตั้งอย่างเป็นทางการ';
-    try{
-      MailApp.sendEmail({to:email,subject,body,name:APP.NAME});
-    }catch(err){
-      set(invitationRow,'STATUS','EMAIL_FAILED');
-      SpreadsheetApp.flush();
-      throw new Error('บันทึกคำเชิญแล้ว แต่ส่งอีเมลไม่สำเร็จ: '+err.message+' สามารถกดส่งคำเชิญอีกครั้งได้');
-    }
-    logSystem_(pending?'ADVISOR_INVITATION_RESENT':'ADVISOR_INVITATION_SENT','GROUP',me.GROUP_ID,{invitationId,email},ctx.user.USER_ID);
-    return {ok:true,message:(pending?'ส่งคำเชิญซ้ำไปยัง ':'ส่งคำเชิญไปยัง ')+email+' แล้ว ลิงก์มีอายุ 7 วัน'};
+    try{MailApp.sendEmail({to:email,subject,body,name:APP.NAME});}
+    catch(err){set(invitationRow,'STATUS','EMAIL_FAILED');SpreadsheetApp.flush();throw new Error('บันทึกคำเชิญแล้ว แต่ส่งอีเมลไม่สำเร็จ: '+err.message+' สามารถกดส่งคำเชิญอีกครั้งได้');}
+    logSystem_(pending?'ADVISOR_INVITATION_RESENT':'ADVISOR_INVITATION_SENT','GROUP',me.GROUP_ID,{invitationId,email,accountType:account.type},ctx.user.USER_ID);
+    return {ok:true,message:(pending?'ส่งคำเชิญซ้ำไปยัง ':'ส่งคำเชิญไปยัง ')+email+' แล้ว'+(account.type==='EXISTING'?' โดยใช้งานบัญชีเดิม':' เพื่อสร้างบัญชีครั้งแรก')+' · ลิงก์มีอายุ 7 วัน'};
   }finally{lock.releaseLock();}
 }
 function apiAdminReviewAdvisorInvitation(token,invitationId,decision){
@@ -235,7 +227,7 @@ function apiAdminReviewAdvisorInvitation(token,invitationId,decision){
   const lock=LockService.getScriptLock();lock.waitLock(60000);
   try{
     const row=readObjectsFresh_('ADVISOR_INVITATIONS').find(x=>x.INVITATION_ID===invitationId&&x.STATUS==='ACCEPTED');
-    if(!row)throw new Error('ไม่พบคำเชิญที่อาจารย์ตอบรับและตั้งรหัสผ่านแล้ว');
+    if(!row)throw new Error('ไม่พบคำเชิญที่อาจารย์ตอบรับแล้ว');
     const sh=sheet_('ADVISOR_INVITATIONS'),headers=SCHEMA.ADVISOR_INVITATIONS;
     const set=(key,value)=>sh.getRange(row._row,headers.indexOf(key)+1).setValue(value);
     if(decision==='REJECT'){
@@ -249,7 +241,10 @@ function apiAdminReviewAdvisorInvitation(token,invitationId,decision){
     }
 
     let user=readObjectsFresh_('SYS_USERS').find(u=>normalizeEmail_(u.EMAIL)===normalizeEmail_(row.ADVISOR_EMAIL));
-    if(user&&user.ROLE_ID!==ROLE.ADVISOR)throw new Error('อีเมลนี้ถูกใช้กับบัญชีบทบาทอื่น ไม่สามารถสร้างบัญชี Advisor ซ้ำได้');
+    if(user&&String(user.ROLE_ID||'').toUpperCase()!==ROLE.ADVISOR)throw new Error('อีเมลนี้ถูกใช้กับบัญชีบทบาทอื่น ไม่สามารถสร้างบัญชี Advisor ซ้ำได้');
+    if(user&&String(user.STATUS||'').toUpperCase()!=='ACTIVE')throw new Error('บัญชีอาจารย์นี้ถูกระงับ กรุณาตรวจสอบบัญชีก่อนอนุมัติ');
+    if(user&&String(user.EMAIL_VERIFIED||'').toUpperCase()!=='TRUE')throw new Error('บัญชีอาจารย์นี้ยังไม่ได้ยืนยันอีเมล กรุณาตรวจสอบก่อนอนุมัติ');
+    const accountCreatedFromInvitation=!user;
     if(!user){
       if(!row.PASSWORD_SALT||!row.PASSWORD_HASH)throw new Error('คำเชิญนี้ยังไม่มีรหัสผ่านที่อาจารย์ตั้งไว้ กรุณาตรวจสอบข้อมูลก่อนอนุมัติ');
       user=createUser_({email:row.ADVISOR_EMAIL,displayName:row.ADVISOR_NAME,roleId:ROLE.ADVISOR,passwordSalt:row.PASSWORD_SALT,passwordHash:row.PASSWORD_HASH,emailVerified:true,status:'ACTIVE',createdBy:ctx.user.USER_ID});
@@ -274,7 +269,8 @@ function apiAdminReviewAdvisorInvitation(token,invitationId,decision){
     const memberList=memberNames.length?memberNames.map((name,index)=>(index+1)+'. '+name).join('\n'):'ไม่พบข้อมูลสมาชิกในกลุ่ม';
     const loginUrl='https://worrawutt-source.github.io/worrawutsportsci/project/';
     const approvedAt=new Date();
-    const advisorBody='เรียน '+(user.DISPLAY_NAME||row.ADVISOR_NAME)+'\n\nAdmin อนุมัติการแต่งตั้งท่านเป็นอาจารย์ที่ปรึกษาเรียบร้อยแล้ว\n\nกลุ่มวิจัยประกอบด้วยสมาชิกดังนี้\n'+memberList+'\n\nท่านสามารถเข้าสู่ระบบ SPORT SCIENCE RESEARCH LAB ได้ที่\n'+loginUrl+'\n\nเข้าสู่ระบบด้วยอีเมลนี้และรหัสผ่านที่ตั้งไว้ในขั้นตอนตอบรับคำเชิญ\n\nหากลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบเพื่อดำเนินการรีเซ็ตรหัสผ่าน';
+    const credentialInstruction=accountCreatedFromInvitation?'เข้าสู่ระบบด้วยอีเมลนี้และรหัสผ่านที่ตั้งไว้ในขั้นตอนตอบรับคำเชิญ':'เข้าสู่ระบบด้วยบัญชีอีเมลและรหัสผ่านเดิมของท่าน';
+    const advisorBody='เรียน '+(user.DISPLAY_NAME||row.ADVISOR_NAME)+'\\n\\nAdmin อนุมัติการแต่งตั้งท่านเป็นอาจารย์ที่ปรึกษาเรียบร้อยแล้ว\\n\\nกลุ่มวิจัยประกอบด้วยสมาชิกดังนี้\\n'+memberList+'\\n\\nท่านสามารถเข้าสู่ระบบ SPORT SCIENCE RESEARCH LAB ได้ที่\\n'+loginUrl+'\\n\\n'+credentialInstruction+'\\n\\nหากลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบเพื่อดำเนินการรีเซ็ตรหัสผ่าน';
     const studentBody='เรียน สมาชิกกลุ่มวิจัย\n\nกลุ่มวิจัยของท่านประกอบด้วยสมาชิกดังนี้\n'+memberList+'\n\nขอแจ้งให้ทราบว่า Admin ได้อนุมัติการแต่งตั้ง '+(user.DISPLAY_NAME||row.ADVISOR_NAME)+' ('+user.EMAIL+') เป็นอาจารย์ที่ปรึกษาเรียบร้อยแล้ว\n\nสามารถเข้าสู่ระบบ SPORT SCIENCE RESEARCH LAB ได้ที่\n'+loginUrl+'\n\nนักศึกษาสามารถติดต่อและดำเนินงานวิจัยภายใต้คำปรึกษาของอาจารย์ตามกระบวนการของรายวิชา';
     const mailResults={advisorSent:false,studentsSent:0,studentRecipientCount:studentEmails.length,errors:[]};
     try{MailApp.sendEmail({to:user.EMAIL,subject:'อนุมัติการเป็นอาจารย์ที่ปรึกษาแล้ว · '+APP.NAME,body:advisorBody});mailResults.advisorSent=true;}

@@ -474,6 +474,24 @@ body.ssrl-reading-focus .reading-workspace-toolbar{top:0}
 .reading-workspace-card{scroll-margin-top:110px}
 .meeting-report-history-card p{font-size:var(--rw-font-size,18px);line-height:var(--rw-line-height,1.85);overflow-wrap:anywhere}
 
+/* Dynamic course content for selected advisor meeting week */
+.meeting-course-week-panel{margin-top:14px;padding:14px 16px;border:1px solid #d8e5ec;border-left:4px solid #2d8c8a;border-radius:8px;background:#f4f9fb;color:#29465e;line-height:1.65}
+.meeting-course-week-panel p{margin:7px 0 0;white-space:pre-wrap}
+/* Student-submitted progress report shown to the assigned advisor for the selected week */
+.meeting-student-progress-panel{margin-top:12px;padding:14px 16px;border:1px solid #d8e5ec;border-left:4px solid #456f9b;border-radius:8px;background:#f8fbfd;color:#29465e;line-height:1.65}
+.meeting-student-progress-panel p{margin:7px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.meeting-student-progress-status{font-size:14px;font-weight:600;color:#456f9b}
+.meeting-student-progress-feedback{margin-top:10px;padding:10px 12px;border-left:3px solid #2d8c8a;background:#eef7f6;border-radius:4px}
+.meeting-student-progress-feedback p{margin:5px 0 0}
+/* Compact advisor meeting attendance controls */
+.meeting-attendance-roster{display:grid;gap:6px;margin:10px 0}
+.meeting-attendance-row{display:flex;align-items:center;gap:8px;min-height:30px;padding:5px 8px;border:1px solid var(--border-color,#dce5ed);border-radius:6px;background:#fff}
+.meeting-attendance-student-name{flex:1;min-width:0;font-size:14px;line-height:1.35}
+.meeting-attendance-checkbox{appearance:auto!important;-webkit-appearance:checkbox!important;width:15px!important;height:15px!important;min-width:15px!important;min-height:15px!important;margin:0!important;padding:0!important;flex:0 0 15px;accent-color:#1d4968;cursor:pointer}
+.meeting-attendance-status{font-size:12px;font-weight:600;min-width:62px;text-align:right}
+.meeting-attendance-status.is-present{color:#16734a}
+.meeting-attendance-status.is-absent{color:#9a5a16}
+.advisor-document-review-card{scroll-margin-top:90px}
 /* Course Coordinator read-only submission review workspace */
 .coordinator-review-workspace{display:grid;gap:14px}
 .coordinator-review-search{width:100%;max-width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}

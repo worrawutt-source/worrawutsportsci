@@ -74,18 +74,33 @@ const ROLE = Object.freeze({
 });
 
 /** Web entry point. */
+/** Web entry point. */
 function doGet(e) {
   e=e||{parameter:{}};
   const p=e.parameter||{};
   if(p.advisorInvite){
     const token=normalizeAdvisorInviteToken_(p.advisorInvite),inv=findAdvisorInvitationByToken_(token);
+    const shellStart='<meta name="viewport" content="width=device-width, initial-scale=1"><main style="font-family:Arial,sans-serif;max-width:620px;margin:32px auto;padding:28px;border:1px solid #dbe4ee;border-radius:16px;color:#193650">';
     if(inv&&inv.STATUS==='ACCEPTED'){
-      const acceptedHtml='<meta name="viewport" content="width=device-width, initial-scale=1"><main style="font-family:Arial,sans-serif;max-width:620px;margin:40px auto;padding:28px;border:1px solid #dbe4ee;border-radius:16px;color:#193650"><h2>ท่านตอบรับคำเชิญเรียบร้อยแล้ว</h2><p>ระบบบันทึกการตอบรับและรหัสผ่านของท่านแล้ว</p><p>ขณะนี้อยู่ระหว่างรอ Admin อนุมัติการแต่งตั้ง</p><p>ไม่จำเป็นต้องตอบรับซ้ำ สามารถปิดหน้านี้ได้</p></main>';
+      const acceptedHtml=shellStart+'<h2>ท่านตอบรับคำเชิญเรียบร้อยแล้ว</h2><p>ระบบบันทึกการตอบรับของท่านแล้ว</p><p>ขณะนี้อยู่ระหว่างรอ Admin อนุมัติการแต่งตั้ง</p><p>ไม่จำเป็นต้องตอบรับซ้ำ สามารถปิดหน้านี้ได้</p></main>';
       return HtmlService.createHtmlOutput(acceptedHtml).setTitle('ตอบรับคำเชิญแล้ว').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
     }
-    if(!inv||inv.STATUS!=='INVITED') return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width, initial-scale=1"><main style="font-family:Arial,sans-serif;max-width:620px;margin:40px auto;padding:24px"><h2>ลิงก์คำเชิญไม่ถูกต้อง หมดอายุ หรือถูกใช้แล้ว</h2></main>').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    if(!inv||inv.STATUS!=='INVITED')return HtmlService.createHtmlOutput(shellStart+'<h2>ลิงก์คำเชิญไม่ถูกต้อง หมดอายุ หรือถูกใช้แล้ว</h2></main>').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    let account;
+    try{account=getAdvisorInviteAccount_(inv.ADVISOR_EMAIL);}
+    catch(accountError){
+      const blockedHtml=shellStart+'<h2>ไม่สามารถดำเนินการคำเชิญได้</h2><p>'+escapeHtml_(accountError.message||String(accountError))+'</p><p>กรุณาติดต่อผู้ดูแลระบบรายวิชา</p></main>';
+      return HtmlService.createHtmlOutput(blockedHtml).setTitle('ตรวจสอบบัญชีอาจารย์').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    }
     const actionUrl=ScriptApp.getService().getUrl();
-    const html='<meta name="viewport" content="width=device-width, initial-scale=1"><main style="font-family:Arial,sans-serif;max-width:620px;margin:32px auto;padding:28px;border:1px solid #dbe4ee;border-radius:16px;color:#193650"><h2>ยืนยันคำเชิญเป็นอาจารย์ที่ปรึกษา</h2><p>เรียน '+escapeHtml_(inv.ADVISOR_NAME)+'</p><p>อีเมล: '+escapeHtml_(inv.ADVISOR_EMAIL)+'</p><p>กลุ่มวิจัย: '+escapeHtml_(inv.GROUP_NAME||inv.GROUP_ID)+'</p><p>หากท่านตอบรับ กรุณากำหนดรหัสผ่านสำหรับใช้เข้าสู่ระบบภายหลัง โดยการแต่งตั้งยังต้องรอ Admin อนุมัติ</p><form method="post" action="'+actionUrl+'" style="display:grid;gap:12px"><input type="hidden" name="advisorInviteToken" value="'+escapeHtml_(token)+'"><input type="hidden" name="advisorDecision" value="ACCEPT"><label>ตั้งรหัสผ่าน<input name="advisorPassword" type="password" minlength="6" autocomplete="new-password" required style="display:block;width:100%;padding:12px;margin-top:6px;box-sizing:border-box"></label><label>ยืนยันรหัสผ่าน<input name="advisorConfirmPassword" type="password" minlength="6" autocomplete="new-password" required style="display:block;width:100%;padding:12px;margin-top:6px;box-sizing:border-box"></label><small>รหัสผ่านต้องมีตัวอักษร ตัวเลข และอักขระพิเศษ อย่างน้อย 6 ตัวอักษร</small><button type="submit" style="padding:13px;background:#193650;color:white;border:0;border-radius:9px">ตอบรับและตั้งรหัสผ่าน</button></form><form method="post" action="'+actionUrl+'" style="margin-top:14px"><input type="hidden" name="advisorInviteToken" value="'+escapeHtml_(token)+'"><input type="hidden" name="advisorDecision" value="DECLINE"><button type="submit" style="padding:10px 16px;border:1px solid #ccd6e0;border-radius:9px;background:white">ปฏิเสธคำเชิญ</button></form></main>';
+    const accountNotice=account.type==='EXISTING'
+      ?'<p style="padding:12px;background:#eef6ff;border-radius:8px">พบว่าท่านมีบัญชี Advisor ในระบบแล้ว เมื่อกดตอบรับ ระบบจะใช้บัญชีและรหัสผ่านเดิมของท่าน โดยไม่เปลี่ยนแปลงรหัสผ่าน</p>'
+      :'<p>หากท่านตอบรับ กรุณาตั้งรหัสผ่านสำหรับสร้างบัญชีครั้งแรก</p>';
+    const passwordFields=account.type==='NEW'
+      ?'<label>ตั้งรหัสผ่าน<input name="advisorPassword" type="password" minlength="6" autocomplete="new-password" required style="display:block;width:100%;padding:12px;margin-top:6px;box-sizing:border-box"></label><label>ยืนยันรหัสผ่าน<input name="advisorConfirmPassword" type="password" minlength="6" autocomplete="new-password" required style="display:block;width:100%;padding:12px;margin-top:6px;box-sizing:border-box"></label><small>รหัสผ่านต้องมีตัวอักษร ตัวเลข และอักขระพิเศษ อย่างน้อย 6 ตัวอักษร</small>'
+      :'';
+    const acceptLabel=account.type==='EXISTING'?'ตอบรับคำเชิญ':'ตอบรับและตั้งรหัสผ่าน';
+    const html=shellStart+'<h2>ยืนยันคำเชิญเป็นอาจารย์ที่ปรึกษา</h2><p>เรียน '+escapeHtml_(inv.ADVISOR_NAME)+'</p><p>อีเมล: '+escapeHtml_(inv.ADVISOR_EMAIL)+'</p><p>กลุ่มวิจัย: '+escapeHtml_(inv.GROUP_NAME||inv.GROUP_ID)+'</p>'+accountNotice+'<p>การแต่งตั้งยังต้องรอ Admin อนุมัติ</p><form method="post" action="'+actionUrl+'" style="display:grid;gap:12px"><input type="hidden" name="advisorInviteToken" value="'+escapeHtml_(token)+'"><input type="hidden" name="advisorDecision" value="ACCEPT">'+passwordFields+'<button type="submit" style="padding:13px;background:#193650;color:white;border:0;border-radius:9px">'+acceptLabel+'</button></form><form method="post" action="'+actionUrl+'" style="margin-top:14px"><input type="hidden" name="advisorInviteToken" value="'+escapeHtml_(token)+'"><input type="hidden" name="advisorDecision" value="DECLINE"><button type="submit" style="padding:10px 16px;border:1px solid #ccd6e0;border-radius:9px;background:white">ปฏิเสธคำเชิญ</button></form></main>';
     return HtmlService.createHtmlOutput(html).setTitle('ยืนยันคำเชิญอาจารย์ที่ปรึกษา').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   let magicSessionToken='';
@@ -128,7 +143,7 @@ function doPost(e){
 const FRONTEND_CONFIG = Object.freeze({
   OWNER: 'worrawutt-source',
   REPOSITORY: 'worrawutsportsci',
-  COMMIT_SHA: '5b3d7a2e1e3fcb8b02e137b569be44d41afe8a1c',
+  COMMIT_SHA: 'e28f363409eda585878a89528628a9699b9fe5e8',
   BASE_PATH: 'project/frontend/',
   CACHE_SECONDS: 21600,
   CACHE_CHUNK_SIZE: 20000
