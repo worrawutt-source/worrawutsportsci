@@ -244,6 +244,7 @@ function apiAdminReviewAdvisorInvitation(token,invitationId,decision){
     if(user&&String(user.ROLE_ID||'').toUpperCase()!==ROLE.ADVISOR)throw new Error('อีเมลนี้ถูกใช้กับบัญชีบทบาทอื่น ไม่สามารถสร้างบัญชี Advisor ซ้ำได้');
     if(user&&String(user.STATUS||'').toUpperCase()!=='ACTIVE')throw new Error('บัญชีอาจารย์นี้ถูกระงับ กรุณาตรวจสอบบัญชีก่อนอนุมัติ');
     if(user&&String(user.EMAIL_VERIFIED||'').toUpperCase()!=='TRUE')throw new Error('บัญชีอาจารย์นี้ยังไม่ได้ยืนยันอีเมล กรุณาตรวจสอบก่อนอนุมัติ');
+    const accountCreatedFromInvitation=!user;
     if(!user){
       if(!row.PASSWORD_SALT||!row.PASSWORD_HASH)throw new Error('คำเชิญนี้ยังไม่มีรหัสผ่านที่อาจารย์ตั้งไว้ กรุณาตรวจสอบข้อมูลก่อนอนุมัติ');
       user=createUser_({email:row.ADVISOR_EMAIL,displayName:row.ADVISOR_NAME,roleId:ROLE.ADVISOR,passwordSalt:row.PASSWORD_SALT,passwordHash:row.PASSWORD_HASH,emailVerified:true,status:'ACTIVE',createdBy:ctx.user.USER_ID});
@@ -268,7 +269,7 @@ function apiAdminReviewAdvisorInvitation(token,invitationId,decision){
     const memberList=memberNames.length?memberNames.map((name,index)=>(index+1)+'. '+name).join('\n'):'ไม่พบข้อมูลสมาชิกในกลุ่ม';
     const loginUrl='https://worrawutt-source.github.io/worrawutsportsci/project/';
     const approvedAt=new Date();
-    const credentialInstruction=(row.PASSWORD_SALT&&row.PASSWORD_HASH)?'เข้าสู่ระบบด้วยอีเมลนี้และรหัสผ่านที่ตั้งไว้ในขั้นตอนตอบรับคำเชิญ':'เข้าสู่ระบบด้วยบัญชีอีเมลและรหัสผ่านเดิมของท่าน';
+    const credentialInstruction=accountCreatedFromInvitation?'เข้าสู่ระบบด้วยอีเมลนี้และรหัสผ่านที่ตั้งไว้ในขั้นตอนตอบรับคำเชิญ':'เข้าสู่ระบบด้วยบัญชีอีเมลและรหัสผ่านเดิมของท่าน';
     const advisorBody='เรียน '+(user.DISPLAY_NAME||row.ADVISOR_NAME)+'\\n\\nAdmin อนุมัติการแต่งตั้งท่านเป็นอาจารย์ที่ปรึกษาเรียบร้อยแล้ว\\n\\nกลุ่มวิจัยประกอบด้วยสมาชิกดังนี้\\n'+memberList+'\\n\\nท่านสามารถเข้าสู่ระบบ SPORT SCIENCE RESEARCH LAB ได้ที่\\n'+loginUrl+'\\n\\n'+credentialInstruction+'\\n\\nหากลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบเพื่อดำเนินการรีเซ็ตรหัสผ่าน';
     const studentBody='เรียน สมาชิกกลุ่มวิจัย\n\nกลุ่มวิจัยของท่านประกอบด้วยสมาชิกดังนี้\n'+memberList+'\n\nขอแจ้งให้ทราบว่า Admin ได้อนุมัติการแต่งตั้ง '+(user.DISPLAY_NAME||row.ADVISOR_NAME)+' ('+user.EMAIL+') เป็นอาจารย์ที่ปรึกษาเรียบร้อยแล้ว\n\nสามารถเข้าสู่ระบบ SPORT SCIENCE RESEARCH LAB ได้ที่\n'+loginUrl+'\n\nนักศึกษาสามารถติดต่อและดำเนินงานวิจัยภายใต้คำปรึกษาของอาจารย์ตามกระบวนการของรายวิชา';
     const mailResults={advisorSent:false,studentsSent:0,studentRecipientCount:studentEmails.length,errors:[]};
