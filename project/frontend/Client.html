@@ -972,6 +972,7 @@ async function renderStudentTopics(){
    try{const draftResult=await callApi('apiGetResearchTopicDraft',sessionToken);draftData=draftResult.draft||null;}
    catch(draftError){console.warn('โหลดร่างหัวข้อวิจัยไม่สำเร็จ',draftError);}
    const canEdit=!latest||latest.reviewStatus==='REVISION_REQUIRED';
+   const advisorApproved=d.group.advisorApproved===true;
    if(!canEdit){
     const stateText=latest.reviewStatus==='PENDING'?'หัวข้อวิจัยอยู่ระหว่างการพิจารณาของอาจารย์ที่ปรึกษา':latest.reviewStatus==='APPROVED'?'อาจารย์ที่ปรึกษาเห็นชอบหัวข้อวิจัยแล้ว และสิ้นสุดขั้นตอน RW-01 ในระดับที่ปรึกษา':latest.reviewStatus==='REJECTED'?'หัวข้อวิจัยไม่ผ่านความเห็นชอบ การส่งใหม่ต้องได้รับการดำเนินการตามแนวทางที่ผู้รับผิดชอบรายวิชากำหนด':'ไม่สามารถแก้ไขหรือส่งหัวข้อวิจัยในสถานะปัจจุบันได้';
     box.append(el('p',{className:'notice'},stateText));
@@ -991,6 +992,8 @@ async function renderStudentTopics(){
     const savedHint=el('small',{className:'muted'},draftData?'พบร่างหรือข้อมูลฉบับที่ต้องปรับปรุง':'ยังไม่มีร่างที่บันทึกไว้');
     const saveDraft=el('button',{type:'button',className:'secondary'},'บันทึกร่างไว้ก่อน');
     const submit=el('button',{type:'submit',className:'primary'},latest?'ส่งฉบับปรับปรุงให้อาจารย์พิจารณา':'ส่งหัวข้อวิจัยให้อาจารย์พิจารณา');
+    submit.disabled=!advisorApproved;
+    if(!advisorApproved)box.append(el('p',{className:'notice'},'ยังส่งหัวข้อวิจัยไม่ได้ เนื่องจากกลุ่มยังไม่มีอาจารย์ที่ปรึกษาที่ได้รับอนุมัติ สามารถบันทึกร่างไว้ก่อนได้ และจะส่งได้เมื่อ Admin อนุมัติการแต่งตั้งแล้ว'));
     const payload=()=>({titleTh:th.value,titleEn:en.value,problem:problem.value,objectives:obj.value,significance:sig.value});
     const updateLengthHints=()=>{
      const p=problem.value.trim().length,o=obj.value.trim().length;
@@ -1036,6 +1039,7 @@ async function renderStudentTopics(){
     f.append(el('label',{},'ชื่อเรื่องภาษาไทย'),th,el('label',{},'ชื่อเรื่องภาษาอังกฤษ'),en,el('label',{},'ปัญหาวิจัย'),problem,problemCount,problemHint,el('label',{},'วัตถุประสงค์'),obj,objCount,objHint,el('label',{},'ความสำคัญของการวิจัย'),sig,savedHint,formHint,saveDraft,submit);
     f.onsubmit=async e=>{
      e.preventDefault();formHint.textContent='';formHint.className='message';
+     if(!advisorApproved){formHint.textContent='ยังส่งหัวข้อวิจัยไม่ได้ กรุณารอ Admin อนุมัติการแต่งตั้งอาจารย์ที่ปรึกษาก่อน';formHint.className='message error';return;}
      const p=problem.value.trim().length,o=obj.value.trim().length;
      if(!th.value.trim()){formHint.textContent='กรุณากรอกชื่อเรื่องวิจัยภาษาไทย';formHint.className='message error';th.focus();return;}
      if(p<20||o<10){updateLengthHints();formHint.textContent='ยังส่งหัวข้อวิจัยไม่ได้ กรุณาตรวจสอบช่องที่มีข้อความเตือน ระบบยังไม่ได้ส่งข้อมูล';formHint.className='message error';(p<20?problem:obj).focus();return;}
