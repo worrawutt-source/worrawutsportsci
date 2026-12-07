@@ -44,6 +44,33 @@ function assertResearchTopicEditable_(latest){
   if(status==='REJECTED')throw new Error('หัวข้อวิจัยไม่ผ่านความเห็นชอบ การเริ่มส่งหัวข้อใหม่ต้องได้รับการดำเนินการตามแนวทางที่ผู้รับผิดชอบรายวิชากำหนด');
   if(status!=='REVISION_REQUIRED')throw new Error('สถานะหัวข้อวิจัยไม่อนุญาตให้ส่งฉบับใหม่');
 }
+function getApprovedActiveAdvisorAssignment_(groupId){
+  const targetGroupId=String(groupId||'').trim();
+  if(!targetGroupId)return null;
+  const approved=readObjectsFresh_('ADVISOR_ASSIGNMENTS').filter(a=>
+    String(a.GROUP_ID||'').trim()===targetGroupId&&
+    String(a.STATUS||'').trim().toUpperCase()==='APPROVED'
+  );
+  if(!approved.length)return null;
+  const advisorIds=new Set(approved.map(a=>String(a.ADVISOR_USER_ID||'').trim()).filter(Boolean));
+  const activeAdvisorIds=new Set(readObjectsFresh_('SYS_USERS').filter(u=>
+    advisorIds.has(String(u.USER_ID||'').trim())&&
+    String(u.ROLE_ID||'').trim().toUpperCase()===String(ROLE.ADVISOR).toUpperCase()&&
+    String(u.STATUS||'').trim().toUpperCase()==='ACTIVE'
+  ).map(u=>String(u.USER_ID||'').trim()));
+  const valid=approved.filter(a=>activeAdvisorIds.has(String(a.ADVISOR_USER_ID||'').trim()));
+  valid.sort((a,b)=>{
+    const dateOf=x=>{const d=new Date(x.APPROVED_AT||x.CREATED_AT||0);return isNaN(d.getTime())?0:d.getTime();};
+    return dateOf(b)-dateOf(a);
+  });
+  return valid[0]||null;
+}
+function assertGroupHasApprovedActiveAdvisor_(groupId){
+  if(!getApprovedActiveAdvisorAssignment_(groupId)){
+    throw new Error('ยังไม่สามารถส่งหัวข้อวิจัยได้ เนื่องจากกลุ่มยังไม่มีอาจารย์ที่ปรึกษาที่ได้รับอนุมัติและมีบัญชีใช้งานอยู่ กรุณารอ Admin อนุมัติการแต่งตั้งก่อน');
+  }
+}
+
 function apiGetResearchTopicDraft(token){
   const ctx=requireSession_(token,[ROLE.STUDENT]);const {groupId}=assertStudentGroupLeader_(ctx);
   const row=readObjectsFresh_('RESEARCH_TOPIC_DRAFTS').find(x=>String(x.GROUP_ID||'').trim()===String(groupId||'').trim()&&String(x.STATUS||'').trim().toUpperCase()==='DRAFT');
@@ -98,6 +125,7 @@ function apiStudentSaveResearchTopic(token,payload){
   try{
     const group=readObjectsFresh_('RESEARCH_GROUPS').find(x=>String(x.GROUP_ID)===String(groupId)&&x.STATUS==='ACTIVE');
     if(!group||String(group.GROUP_LEADER_USER_ID||'')!==String(ctx.user.USER_ID))throw new Error('เฉพาะหัวหน้ากลุ่มที่ Admin กำหนดเท่านั้นที่ส่งหรือปรับปรุงหัวข้อวิจัยได้');
+    assertGroupHasApprovedActiveAdvisor_(groupId);
     const latest=latestResearchTopicVersion_(groupId);if(latest)assertResearchTopicEditable_(latest);
     const versions=findObjectsByColumnValue_('RESEARCH_TOPIC_VERSIONS','GROUP_ID',groupId),versionNo=versions.reduce((n,x)=>Math.max(n,Number(x.VERSION_NO)||0),0)+1,now=new Date(),id=Utilities.getUuid();
     appendObject_('RESEARCH_TOPIC_VERSIONS',{VERSION_ID:id,GROUP_ID:groupId,VERSION_NO:versionNo,TITLE_TH:titleTh,TITLE_EN:titleEn,PROBLEM_STATEMENT:problem,OBJECTIVES:objectives,RESEARCH_SIGNIFICANCE:significance,STATUS:'SUBMITTED',REVIEW_STATUS:'PENDING',SUBMITTED_BY:ctx.user.USER_ID,SUBMITTED_AT:now,REVIEWED_BY:'',REVIEWED_AT:'',REVIEW_COMMENT:''});
