@@ -9,6 +9,22 @@
 
 ---
 
+## Latest implementation — Research topic submission requires approved Advisor (7 ธันวาคม 2569)
+
+- Approved change: กลุ่มนักศึกษาจะส่งหัวข้อวิจัยครั้งแรกหรือส่งฉบับแก้ไขได้ต่อเมื่อมีรายการใน `ADVISOR_ASSIGNMENTS` สถานะ `APPROVED` และบัญชีผู้ได้รับมอบหมายยังเป็น `ADVISOR` / `ACTIVE` ใน `SYS_USERS`
+- UI: ปุ่มส่งหัวข้อถูก Disabled เมื่อยังไม่มีการแต่งตั้งที่ผ่านอนุมัติ พร้อมข้อความแจ้งเหตุผล; ปุ่มบันทึกร่างยังใช้งานได้
+- Backend: `apiStudentSaveResearchTopic()` ตรวจซ้ำภายใน ScriptLock ก่อนเขียนเวอร์ชันหัวข้อ ป้องกันการเรียก API โดยตรง; `apiSaveResearchTopicDraft()` ไม่ถูกเปลี่ยน
+- Existing API `apiGetStudentResearchData()` เพิ่ม boolean `group.advisorApproved`; ไม่เพิ่ม API, Sheet, column, migration, role หรือเปลี่ยน workflow การแต่งตั้ง
+- Branch: `fix/topic-submit-requires-approved-advisor`; base `release/phase2-test-rc-2026-11-27` @ `b647fe49180e9dee348bcd35bd29ca7730cfe846`
+- Source commits: `70_ResearchTopicProposal.gs` @ `0caa272b8a9de2264da9cd6c92887446a0bfd62d`; `50_Assessment.gs` @ `818ccdac17ad1c555d65110c02143ae4ac0ab101`; `Client.html` @ `b7c4b21525cf58d0323128e789110977eeb4f13e`; Frontend pin in `00_AppConfigAndEntry.gs` points to the Client commit above.
+- Validation PASS: V8 syntax parse for modified GAS files and extracted Client script; six helper simulations (no assignment, approved active Advisor, pending, suspended, wrong role, group mismatch); API definitions in modules 50/70 unchanged; 97 Client `callApi()` names unchanged; static checks confirm submit guard and draft-save preservation.
+- NOT TESTED: GAS runtime, live Spreadsheet behavior/concurrency, browser rendering, end-to-end Student/Admin workflow, actual performance and UAT. Static checks are not runtime/UAT evidence.
+- Performance: no new API request or schema operation; student data load and topic submit each perform a fresh read of `ADVISOR_ASSIGNMENTS`, and read `SYS_USERS` only when an approved assignment exists. Runtime latency/operation counts have not been measured.
+- Files changed: `project/frontend/Client.html`, `project/gas-source/50_Assessment.gs`, `project/gas-source/70_ResearchTopicProposal.gs`, `project/gas-source/00_AppConfigAndEntry.gs`, this STATUS, and the existing Master Plan Change Log.
+- `setup.gs` unchanged. No GAS sync, no deployment, no TEST/UAT, and no data changed.
+- Next Action: review the feature branch/Draft PR; after approval, synchronize the changed GAS source files and pin into the existing GAS project, then perform a controlled workflow check. Do not deploy or change production data without separate approval.
+
+---
 
 ## 0. Current checkpoint — 27 พฤศจิกายน 2569
 
