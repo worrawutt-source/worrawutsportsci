@@ -1159,7 +1159,8 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 - Reused existing progress and task APIs; no new API, Sheet, column, migration, role, assessment or scoring changes.
 - Admin navigation and Coordinator dashboard shortcuts route to the unified page; Advisor and Student menus remain unchanged.
 - The Draft tab is explicit about the current schema limitation: there is no assignment draft status. Weekly progress receive/open-close remains manually controlled; due dates do not auto-close submissions.
-- Files: Client.html, Styles.html, 10_AuthAndUserAdministration.gs, STATUS.md, existing Master Plan Change Log.
+- Files: Client.html, Styles.html, 10_AuthAndUserAdministration.gs (Admin menu only), 00_AppConfigAndEntry.gs (frontend immutable pin only), STATUS.md, existing Master Plan Change Log.
 - Validation: static validation pending. GAS runtime, Browser, live Spreadsheet, performance, UAT and deployment NOT TESTED.
+- Performance: inbox initial load makes two existing read API calls in parallel; each existing API retains its existing Spreadsheet read pattern. No measured latency or Spreadsheet operation benchmark is available, so no speed improvement is claimed.
 - No GAS sync, deployment or data change. setup.gs unchanged.
 - Next: inspect diff and complete static checks; no deployment without separate approval.
