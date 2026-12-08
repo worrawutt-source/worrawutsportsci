@@ -311,8 +311,7 @@ async function refreshMenuTaskIndicators_(){
    const c=counts.admin||{};
    setMenuTaskCount_('จัดการกลุ่มวิจัย',c.groupsNeedsLeader,'กลุ่มที่ยังไม่ได้กำหนดหัวหน้ากลุ่ม '+(c.groupsNeedsLeader||0)+' กลุ่ม');
    setMenuTaskCount_('กำหนดอาจารย์ที่ปรึกษา',c.advisorAssignment,'กลุ่มที่รอแต่งตั้ง/ยืนยันอาจารย์ที่ปรึกษา '+(c.advisorAssignment||0)+' กลุ่ม');
-   setMenuTaskCount_('จัดการรายงานความก้าวหน้า',c.progressManagement,'รายงานความก้าวหน้าที่รอตรวจ '+(c.progressManagement||0)+' รายงาน');
-   setMenuTaskCount_('จัดการงานกลุ่ม',c.taskBoard,'งานกลุ่มที่ยังไม่เสร็จ '+(c.taskBoard||0)+' รายการ');
+   setMenuTaskCount_('งานที่มอบหมาย',(c.progressManagement||0)+(c.taskBoard||0),'รายงานรอตรวจ '+(c.progressManagement||0)+' รายการ · งานกลุ่มที่ยังไม่เสร็จ '+(c.taskBoard||0)+' รายการ');
    setMenuTaskCount_('ติดตามจริยธรรม',c.ethics,'กลุ่มที่ยังไม่ได้กำหนดแผนจริยธรรม '+(c.ethics||0)+' กลุ่ม');
    setMenuTaskCount_('สัญญาณเตือนความเสี่ยง',c.risk,'สัญญาณเตือนที่ยังไม่ปิด '+(c.risk||0)+' รายการ');
    setMenuTaskCount_('ประเมินผล A1–A6',c.assessment,'กลุ่มที่คะแนน A1–A4 ยังไม่ครบ '+(c.assessment||0)+' กลุ่ม');
@@ -334,7 +333,6 @@ async function refreshMenuTaskIndicators_(){
   }
  }catch(e){console.warn('โหลดจำนวนงานค้างของเมนูไม่สำเร็จ',e);}
 }
-function setMenuTaskCount_(label,count,description){setMenuTaskCount_(label,count,description);}
 function renderDashboard(d){
   $('sideMenu').innerHTML='';
   d.menu.forEach((label,i)=>{
@@ -362,6 +360,7 @@ function renderDashboard(d){
       else if(routeLabel==='จัดการกลุ่มวิจัย' && currentDashboard.user.roleId==='ADMIN') await renderGroupAdmin();
       else if(routeLabel==='กำหนดอาจารย์ที่ปรึกษา' && currentDashboard.user.roleId==='ADMIN') await renderAdvisorAssignment();
       else if(routeLabel==='บันทึกการเข้าพบที่ปรึกษา' || routeLabel==='บันทึกการเข้าพบ' || routeLabel==='บันทึกการพบอาจารย์' || advisorFallback==='meetings') await renderMeetingAttendance();
+      else if(routeLabel==='งานที่มอบหมาย' && currentDashboard.user.roleId==='ADMIN') await renderAdminAssignments();
       else if(routeLabel==='จัดการรายงานความก้าวหน้า' && currentDashboard.user.roleId==='ADMIN') await renderAdminProgressManagement();
       else if(routeLabel==='จัดการงานกลุ่ม' && currentDashboard.user.roleId==='ADMIN') await renderAdminTaskBoard();
       else if(routeLabel==='ติดตามจริยธรรม' && currentDashboard.user.roleId==='ADMIN') await renderAdminEthicsTracking();
@@ -402,7 +401,8 @@ function renderDashboard(d){
   // If the saved menu is no longer available for this role, fall back to the first menu.
   const savedMenu=getSavedActiveMenu();
   const menuItems=[...$('sideMenu').querySelectorAll('.menu-item')];
-  const targetMenu=menuItems.find(item=>normalizeMenuLabel_(item.dataset.menuLabel||item.textContent)===normalizeMenuLabel_(savedMenu))||menuItems[0];
+  const savedAlias=['จัดการรายงานความก้าวหน้า','จัดการงานกลุ่ม'].includes(normalizeMenuLabel_(savedMenu))?'งานที่มอบหมาย':savedMenu;
+  const targetMenu=menuItems.find(item=>normalizeMenuLabel_(item.dataset.menuLabel||item.textContent)===normalizeMenuLabel_(savedAlias))||menuItems[0];
   if(targetMenu) targetMenu.click();
   refreshMenuTaskIndicators_();
 }
@@ -1134,10 +1134,56 @@ async function renderProgressReports(){
  }catch(e){a.textContent='โหลดความก้าวหน้าไม่สำเร็จ: '+e.message;}
 }
 
+
+function assignmentDate_(value){if(!value)return null;const d=new Date(String(value).slice(0,10)+'T00:00:00');return Number.isNaN(d.getTime())?null:d;}
+function assignmentDateLabel_(value){const d=assignmentDate_(value);return d?d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'}):'ไม่กำหนดวันส่ง';}
+function assignmentStatus_(item,today){
+ if(item.kind==='PROGRESS'){const s=String(item.status||'').toUpperCase();if(s==='REVISION_REQUIRED')return 'RETURNED';if(s==='SUBMITTED'||s==='RESUBMITTED')return 'READY';if(s==='APPROVED')return 'SENT';const due=assignmentDate_(item.dueDate);return due&&due<today?'OVERDUE':'UPCOMING';}
+ const s=String(item.status||'').toUpperCase();if(s==='DONE')return 'SENT';const due=assignmentDate_(item.dueDate);return due&&due<today?'OVERDUE':'UPCOMING';
+}
+function assignmentStatusLabel_(s){return ({UPCOMING:'กำลังจะมาถึง',READY:'พร้อมให้ตรวจ',OVERDUE:'เลยกำหนดเวลา',RETURNED:'ส่งคืนแล้ว',SENT:'ส่งแล้ว'})[s]||s;}
+function assignmentStatusTone_(s){return ({UPCOMING:'info',READY:'success',OVERDUE:'danger',RETURNED:'warning',SENT:'secondary'})[s]||'secondary';}
+function renderAssignmentDetail_(){const a=$('sectionText');const b=el('button',{type:'button',className:'secondary'},'← กลับสู่งานที่มอบหมาย');b.onclick=()=>renderAdminAssignments();a.prepend(b);}
+async function renderAdminAssignments(){
+ const area=$('sectionText');area.textContent='กำลังโหลดงานที่มอบหมาย...';
+ try{
+  const [pd,taskRows]=await Promise.all([callApi('apiAdminGetProgressManagement',sessionToken),callApi('apiAdminListGroupTasks',sessionToken)]);
+  const reports=Array.isArray(pd.reports)?pd.reports:[],tasks=Array.isArray(taskRows)?taskRows:[];
+  const today=new Date();today.setHours(0,0,0,0);const items=[];
+  reports.forEach(r=>{const due=r.status==='REVISION_REQUIRED'?(r.revisionDueAt||r.effectiveDueDate||r.dueDate):(r.effectiveDueDate||r.dueDate);items.push({kind:'PROGRESS',id:r.reportId||r.groupId+':'+r.weekNo,title:'รายงานความก้าวหน้า · สัปดาห์ที่ '+r.weekNo,groupName:r.groupName||'ไม่ระบุกลุ่ม',dueDate:due,status:r.status,detail:r.weekTitle||''});});
+  tasks.forEach(t=>{if(String(t.status||'').toUpperCase()==='CANCELLED')return;items.push({kind:'TASK',id:t.taskId,title:t.title||'งานกลุ่ม',groupName:t.groupName||'ไม่ระบุกลุ่ม',dueDate:t.dueDate,status:t.status,detail:t.detail||''});});
+  const root=el('div',{className:'assignment-workspace'}),toolbar=el('div',{className:'assignment-toolbar'}),search=el('input',{type:'search',placeholder:'ค้นหาชื่องานหรือชื่อกลุ่ม'});
+  const createWrap=el('div',{className:'assignment-create-wrap'}),create=el('button',{type:'button',className:'primary'},'+ สร้าง'),menu=el('div',{className:'assignment-create-menu'}),createProgress=el('button',{type:'button',className:'secondary'},'กำหนดรายงานความก้าวหน้า'),createTask=el('button',{type:'button',className:'secondary'},'สร้างงานกลุ่ม');
+  createProgress.onclick=()=>renderAdminProgressManagement();createTask.onclick=()=>renderAdminTaskBoard();menu.append(createProgress,createTask);menu.hidden=true;create.onclick=()=>menu.hidden=!menu.hidden;createWrap.append(create,menu);toolbar.append(search,createWrap);root.append(toolbar);
+  const defs=[['UPCOMING','กำลังจะมาถึง'],['READY','พร้อมให้ตรวจ'],['OVERDUE','เลยกำหนดเวลา'],['RETURNED','ส่งคืนแล้ว'],['SENT','ส่งแล้ว'],['DRAFT','แบบร่าง']];
+  const tabs=el('div',{className:'assignment-tabs'}),list=el('div',{className:'assignment-list'});let active='UPCOMING';
+  const count=s=>s==='DRAFT'?0:items.filter(x=>assignmentStatus_(x,today)===s).length;
+  const render=()=>{
+   tabs.textContent='';defs.forEach(([key,label])=>{const b=el('button',{type:'button',className:'assignment-tab'+(active===key?' active':'')},label);if(count(key))b.append(el('span',{className:'assignment-tab-count'},String(count(key))));b.onclick=()=>{active=key;render();};tabs.append(b);});
+   list.textContent='';const q=String(search.value||'').trim().toLocaleLowerCase();
+   const rows=active==='DRAFT'?[]:items.filter(x=>assignmentStatus_(x,today)===active&&(!q||(x.title+' '+x.groupName+' '+x.detail).toLocaleLowerCase().includes(q)));
+   rows.sort((a,b)=>(assignmentDate_(a.dueDate)?.getTime()||Number.MAX_SAFE_INTEGER)-(assignmentDate_(b.dueDate)?.getTime()||Number.MAX_SAFE_INTEGER));
+   if(active==='DRAFT'){list.append(el('p',{className:'assignment-empty'},'ระบบปัจจุบันยังไม่มีสถานะแบบร่างสำหรับงานที่มอบหมาย จึงไม่มีรายการในแท็บนี้'));return;}
+   if(!rows.length){list.append(el('p',{className:'assignment-empty'},'ไม่มีงานในสถานะนี้'));return;}
+   const grouped=new Map();rows.forEach(x=>{const k=x.dueDate||'NO_DATE';if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(x);});
+   grouped.forEach((group,date)=>{const section=el('section',{className:'assignment-date-group'});section.append(el('h3',{className:'assignment-date-heading'},date==='NO_DATE'?'ไม่กำหนดวันส่ง':assignmentDateLabel_(date)));
+    group.forEach(item=>{const card=el('article',{className:'assignment-card'}),main=el('div',{className:'assignment-card-main'}),side=el('div',{className:'assignment-card-side'});
+     main.append(el('strong',{className:'assignment-card-title'},item.title),el('div',{className:'assignment-card-meta'},item.groupName+' · '+(item.kind==='PROGRESS'?'รายงานความก้าวหน้า':'งานกลุ่ม')));
+     if(item.detail)main.append(el('div',{className:'assignment-card-detail'},item.detail));
+     side.append(el('span',{className:'assignment-status assignment-status-'+assignmentStatusTone_(active)},assignmentStatusLabel_(active)),el('span',{className:'assignment-due'},item.dueDate?'ครบกำหนด '+assignmentDateLabel_(item.dueDate):'ไม่กำหนดวันส่ง'));
+     const open=el('button',{type:'button',className:'secondary'},'เปิดจัดการ');open.onclick=()=>{if(item.kind==='PROGRESS')renderAdminProgressManagement().then(renderAssignmentDetail_);else renderAdminTaskBoard();};
+     side.append(open);card.append(main,side);section.append(card);
+    });list.append(section);
+   });
+  };
+  search.addEventListener('input',render);root.append(tabs,list);area.textContent='';area.append(root);render();
+ }catch(e){area.textContent='โหลดงานที่มอบหมายไม่สำเร็จ: '+e.message;}
+}
+
 async function renderAdminProgressManagement(){
  const a=$('sectionText');a.textContent='กำลังโหลดการจัดการรายงานความก้าวหน้า...';
  try{
-  const d=await callApi('apiAdminGetProgressManagement',sessionToken);a.textContent='';
+  const d=await callApi('apiAdminGetProgressManagement',sessionToken);a.textContent='';renderAssignmentDetail_();
   const settings=Array.isArray(d.settings)?d.settings:[];
   const reports=Array.isArray(d.reports)?d.reports:[];
   const config=el('div',{className:'notice'});config.append(el('h3',{},'1. กำหนดหัวข้อและเปิด–ปิดรับรายงานรายสัปดาห์'));
@@ -1405,13 +1451,13 @@ async function renderOverview(){
   };
   action('กลุ่มที่ยังไม่มี Advisor',advisorActions.missing||[],'ยังไม่มี Assignment ที่อนุมัติและไม่มีรายการเสนอชื่อค้าง','กำหนดอาจารย์ที่ปรึกษา');
   action('รออนุมัติการแต่งตั้ง Advisor',advisorActions.pending||[],'มีการเสนอชื่อหรือ Advisor ตอบรับแล้ว รอผู้รับผิดชอบรายวิชาพิจารณา','กำหนดอาจารย์ที่ปรึกษา');
-  action('รายงานความก้าวหน้ารอตรวจ',actions.progressPending||[],'ส่งแล้วและยังไม่ผ่านการตรวจ','จัดการรายงานความก้าวหน้า');
-  action('รายงานที่รอแก้ไข',actions.progressRevision||[],'มีสถานะ REVISION_REQUIRED','จัดการรายงานความก้าวหน้า');
-  action('งานที่เลยกำหนดส่ง',actions.progressOverdue||[],'รายงาน/งานที่เลยวันกำหนดจริง','จัดการรายงานความก้าวหน้า');
-  action('กำหนดส่งภายใน 7 วัน',actions.progressDueSoon||[],'ยังไม่ส่งหรือรอแก้ไข และมีวันกำหนดภายใน 7 วัน','จัดการรายงานความก้าวหน้า');
+  action('รายงานความก้าวหน้ารอตรวจ',actions.progressPending||[],'ส่งแล้วและยังไม่ผ่านการตรวจ','งานที่มอบหมาย');
+  action('รายงานที่รอแก้ไข',actions.progressRevision||[],'มีสถานะ REVISION_REQUIRED','งานที่มอบหมาย');
+  action('งานที่เลยกำหนดส่ง',actions.progressOverdue||[],'รายงาน/งานที่เลยวันกำหนดจริง','งานที่มอบหมาย');
+  action('กำหนดส่งภายใน 7 วัน',actions.progressDueSoon||[],'ยังไม่ส่งหรือรอแก้ไข และมีวันกำหนดภายใน 7 วัน','งานที่มอบหมาย');
   action('การเข้าพบ Advisor ครั้งที่ 1 รอตรวจ',actions.meetingOnePending||[],'แสดงเฉพาะรายการที่ส่งแล้วและรอตรวจ','บันทึกการเข้าพบที่ปรึกษา');
   action('การเข้าพบครั้งที่ 1 รอแก้ไข',actions.meetingOneRevision||[],'สถานะการส่งรายงานครั้งที่ 1 เป็น REVISION_REQUIRED','บันทึกการเข้าพบที่ปรึกษา');
-  action('งานกลุ่มที่เลยกำหนด',actions.taskOverdue||[],'งานที่มี Due Date จริงและยังไม่เสร็จ','จัดการงานกลุ่ม');
+  action('งานกลุ่มที่เลยกำหนด',actions.taskOverdue||[],'งานที่มี Due Date จริงและยังไม่เสร็จ','งานที่มอบหมาย');
   action('สัญญาณเตือนความเสี่ยง',actions.warnings||[],'สถานะ OPEN หรือ ACKNOWLEDGED','สัญญาณเตือนความเสี่ยง');
   actionSection.append(actionGrid);
   const activitySection=section('สถานะกิจกรรมหลักของรายวิชา','แยกกิจกรรมที่มีการยืนยันไว้ ไม่ใช้จำนวนกิจกรรมที่วางแผนทั้งภาคเรียนเป็นงานค้าง');
@@ -1541,7 +1587,7 @@ async function renderTaskBoard(container,groupId,role){
  container.append(box);
 }
 async function renderRoleTaskBoard(){const a=$('sectionText');a.textContent='กำลังโหลดงานกลุ่ม...';try{const role=currentDashboard.user.roleId;if(role==='STUDENT'){const w=await callApi('apiGetStudentWorkspace',sessionToken);a.textContent='';if(!w.group){a.textContent='ยังไม่ได้เข้าร่วมกลุ่ม';return;}await renderTaskBoard(a,w.group.groupId,role);}else{const groups=await callApi('apiGetAssessmentReport',sessionToken);a.textContent='';if(!groups.length){a.textContent='ยังไม่มีกลุ่มที่ได้รับมอบหมาย';return;}for(const g of groups)await renderTaskBoard(a,g.groupId,role);}}catch(e){a.textContent='โหลดงานกลุ่มไม่สำเร็จ: '+e.message}}
-async function renderAdminTaskBoard(){const a=$('sectionText');a.textContent='กำลังโหลดงานทุกกลุ่ม...';try{const groups=await callApi('apiAdminListCourseData',sessionToken);a.textContent='';for(const g of groups.groups)await renderTaskBoard(a,g.GROUP_ID,'ADMIN')}catch(e){a.textContent='โหลดงานกลุ่มไม่สำเร็จ: '+e.message}}
+async function renderAdminTaskBoard(){const a=$('sectionText');a.textContent='กำลังโหลดงานทุกกลุ่ม...';try{const groups=await callApi('apiAdminListCourseData',sessionToken);a.textContent='';renderAssignmentDetail_();for(const g of groups.groups)await renderTaskBoard(a,g.GROUP_ID,'ADMIN')}catch(e){a.textContent='โหลดงานกลุ่มไม่สำเร็จ: '+e.message}}
 async function renderAdminEthicsTracking(){const a=$('sectionText');a.textContent='กำลังโหลดข้อมูลติดตามจริยธรรม...';try{const rows=await callApi('apiAdminGetEthicsTracking',sessionToken);a.textContent='';rows.forEach(x=>{const r=x.record||{},box=el('div',{className:'notice'});box.append(el('h3',{},x.groupName+' · '+(x.topic||'')));const plan=el('select');[['UNDECIDED','ยังไม่กำหนด'],['DURING_COURSE','ยื่น REC ระหว่างรายวิชา'],['AFTER_COURSE','ยื่น REC หลังรายวิชา'],['NOT_APPLICABLE','ไม่เกี่ยวข้อง']].forEach(([v,l])=>plan.append(el('option',{value:v},l)));plan.value=r.ETHICS_PLAN||'UNDECIDED';const due=el('input',{type:'number',min:'1',max:'15',placeholder:'สัปดาห์ที่ต้องกำหนดแผน'});due.value=r.ETHICS_PLAN_DUE_WEEK||8;const sub=el('select');[['NOT_SUBMITTED','ยังไม่ยื่น'],['SUBMITTED','ยื่นแล้ว']].forEach(([v,l])=>sub.append(el('option',{value:v},l)));sub.value=r.SUBMISSION_STATUS||'NOT_SUBMITTED';const submittedAt=el('input',{type:'date'});submittedAt.value=r.REC_SUBMITTED_AT?String(r.REC_SUBMITTED_AT).slice(0,10):'';const ref=el('input',{placeholder:'เลขอ้างอิง REC'});ref.value=r.REC_REFERENCE_NO||'';const approval=el('select');[['PENDING','อยู่ระหว่างพิจารณา'],['APPROVED','รับรองแล้ว'],['NOT_APPROVED','ไม่รับรอง']].forEach(([v,l])=>approval.append(el('option',{value:v},l)));approval.value=r.REC_APPROVAL_STATUS||'PENDING';const approvalNo=el('input',{placeholder:'เลขที่หนังสือรับรอง'});approvalNo.value=r.REC_APPROVAL_NO||'';const approvalDate=el('input',{type:'date'});approvalDate.value=r.REC_APPROVAL_DATE?String(r.REC_APPROVAL_DATE).slice(0,10):'';const vulnerable=el('select');[['NOT_SPECIFIED','ไม่ระบุ'],['YES','เกี่ยวข้องกับกลุ่มเปราะบาง'],['NO','ไม่เกี่ยวข้อง']].forEach(([v,l])=>vulnerable.append(el('option',{value:v},l)));vulnerable.value=r.VULNERABLE_GROUP_INVOLVEMENT||'NOT_SPECIFIED';const review=el('select');[['','ยังไม่ระบุ'],['NOT_DETERMINED','REC ยังไม่ระบุ'],['EXEMPTION','การพิจารณาแบบยกเว้น'],['EXPEDITED','การพิจารณาแบบเร่งรัด'],['FULL_BOARD','การพิจารณาแบบคณะกรรมการเต็มคณะ']].forEach(([v,l])=>review.append(el('option',{value:v},l)));review.value=r.REVIEW_TYPE||'';const source=el('input',{placeholder:'แหล่งข้อมูล REC ที่ใช้ตรวจสอบ (URL/เลขที่เอกสาร)'});source.value=r.REC_SOURCE_REFERENCE||'';const verified=el('input',{type:'checkbox'});verified.checked=!!r.REC_VERIFIED_AT;const forceReverify=el('input',{type:'checkbox'});const save=el('button',{type:'button',className:'primary'},'บันทึกข้อมูล');save.onclick=async()=>{try{const z=await callApi('apiAdminSaveEthicsTracking',sessionToken,{groupId:x.groupId,ethicsPlan:plan.value,planDueWeek:Number(due.value),submissionStatus:sub.value,submittedAt:submittedAt.value,recReferenceNo:ref.value,approvalStatus:approval.value,recApprovalNo:approvalNo.value,approvalDate:approvalDate.value,reviewType:review.value,recSourceReference:source.value,recVerified:plan.value==='DURING_COURSE'&&verified.checked,forceReverify:plan.value==='DURING_COURSE'&&forceReverify.checked,vulnerableGroupInvolvement:vulnerable.value});showOperationStatus(z.message);await renderAdminEthicsTracking()}catch(e){showOperationStatus(e.message,true)}};box.append(el('label',{},'แผนจริยธรรม'),plan,el('label',{},'กำหนดสัปดาห์ติดตามเมื่อยังไม่ตัดสินใจ'),due,el('label',{},'สถานะการยื่น'),sub,el('label',{},'วันที่ยื่น REC'),submittedAt,el('label',{},'เลขอ้างอิง REC'),ref,el('label',{},'สถานะผล REC'),approval,el('label',{},'เลขที่รับรอง'),approvalNo,el('label',{},'วันที่รับรอง'),approvalDate,el('label',{},'ข้อมูลกลุ่มเปราะบาง (ระบุเฉพาะความเกี่ยวข้อง ไม่บันทึกข้อมูลส่วนบุคคล)'),vulnerable,el('label',{},'ประเภทการพิจารณา (ตามที่ REC ระบุเท่านั้น)'),review,el('label',{},'แหล่งข้อมูลที่ใช้ตรวจสอบ'),source,el('label',{},'ยืนยันว่าได้ตรวจสอบกับแหล่งข้อมูล REC แล้ว'),verified,el('label',{},'บันทึกการตรวจสอบใหม่ (เปลี่ยนผู้ตรวจ/แหล่งข้อมูล)'),forceReverify,save);const syncEthicsFields=()=>{const during=plan.value==='DURING_COURSE';[sub,submittedAt,ref,approval,approvalNo,approvalDate,review,source,verified,forceReverify].forEach(n=>n.disabled=!during);due.disabled=plan.value!=='UNDECIDED'};plan.addEventListener('change',syncEthicsFields);syncEthicsFields();a.append(box)})}catch(e){a.textContent='โหลดข้อมูลจริยธรรมไม่สำเร็จ: '+e.message}}
 async function renderAdminEarlyWarnings(){const a=$('sectionText');a.textContent='กำลังตรวจสอบสัญญาณเตือน...';try{const res=await callApi('apiAdminRecalculateEarlyWarnings',sessionToken),rows=await callApi('apiAdminGetEarlyWarnings',sessionToken);a.textContent='';a.append(el('p',{className:'notice'},'สร้างสัญญาณเตือนใหม่ '+res.created+' รายการ'));rows.forEach(r=>{const box=el('div',{className:'notice'});box.append(el('h4',{},r.RULE_CODE+' · '+r.GROUP_ID),el('p',{},r.DESCRIPTION+' · '+r.STATUS));const note=el('input',{placeholder:'เหตุผล/บันทึกการแก้ไข'}),ack=el('button',{type:'button',className:'secondary'},'รับทราบ'),done=el('button',{type:'button',className:'primary'},'แก้ไขแล้ว'),dismiss=el('button',{type:'button',className:'secondary'},'ยกเลิกสัญญาณเตือน');ack.disabled=r.STATUS!=='OPEN';done.disabled=r.STATUS!=='ACKNOWLEDGED';dismiss.disabled=r.STATUS!=='ACKNOWLEDGED';ack.onclick=async()=>{await callApi('apiAdminUpdateEarlyWarning',sessionToken,r.FLAG_ID,'ACKNOWLEDGED','');await renderAdminEarlyWarnings()};done.onclick=async()=>{try{await callApi('apiAdminUpdateEarlyWarning',sessionToken,r.FLAG_ID,'RESOLVED',note.value);await renderAdminEarlyWarnings()}catch(e){showOperationStatus(e.message,true)}};dismiss.onclick=async()=>{try{await callApi('apiAdminUpdateEarlyWarning',sessionToken,r.FLAG_ID,'DISMISSED',note.value);await renderAdminEarlyWarnings()}catch(e){showOperationStatus(e.message,true)}};box.append(note,ack,done,dismiss);a.append(box)})}catch(e){a.textContent='โหลดสัญญาณเตือนไม่สำเร็จ: '+e.message}}
 
