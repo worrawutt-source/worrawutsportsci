@@ -1152,3 +1152,14 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 - `development` contains the separate Sport Nutrition Classroom project and is excluded.
 - Runtime status: GAS runtime/Spreadsheet execution, Browser TEST, regression/UAT, and TEST deployment: NOT TESTED / NOT PERFORMED. No production change.
 - Next action: create/use a separate TEST Apps Script copy for RC; preserve its existing `appsscript.json`, Script Properties, and `setup.gs`; sync the 13 numbered modules plus `code.gs`; verify TEST DB configuration before deployment; then run the R0/R1 smoke and regression matrix. Do not replace the current working deployment until TEST UAT is accepted.
+
+## Latest implementation — Unified Assignment Management (8 ธันวาคม 2569)
+
+- Approved scope: รวมเมนู Admin “จัดการรายงานความก้าวหน้า” และ “จัดการงานกลุ่ม” เป็น “งานที่มอบหมาย” พร้อมแท็บสถานะตามตัวอย่าง
+- Reused existing progress and task APIs; no new API, Sheet, column, migration, role, assessment or scoring changes.
+- Admin navigation and Coordinator dashboard shortcuts route to the unified page; Advisor and Student menus remain unchanged.
+- The Draft tab is explicit about the current schema limitation: there is no assignment draft status. Weekly progress receive/open-close remains manually controlled; due dates do not auto-close submissions.
+- Files: Client.html, Styles.html, 10_AuthAndUserAdministration.gs, STATUS.md, existing Master Plan Change Log.
+- Validation: static validation pending. GAS runtime, Browser, live Spreadsheet, performance, UAT and deployment NOT TESTED.
+- No GAS sync, deployment or data change. setup.gs unchanged.
+- Next: inspect diff and complete static checks; no deployment without separate approval.
