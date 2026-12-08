@@ -1138,7 +1138,7 @@ async function renderProgressReports(){
 function assignmentDate_(value){if(!value)return null;const d=new Date(String(value).slice(0,10)+'T00:00:00');return Number.isNaN(d.getTime())?null:d;}
 function assignmentDateLabel_(value){const d=assignmentDate_(value);return d?d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'}):'ไม่กำหนดวันส่ง';}
 function assignmentStatus_(item,today){
- if(item.kind==='PROGRESS'){const s=String(item.status||'').toUpperCase();if(s==='REVISION_REQUIRED')return 'RETURNED';if(s==='SUBMITTED'||s==='RESUBMITTED')return 'READY';if(s==='APPROVED')return 'SENT';const due=assignmentDate_(item.dueDate);return due&&due<today?'OVERDUE':'UPCOMING';}
+ if(item.kind==='PROGRESS'){const s=String(item.status||'').toUpperCase();if(s==='REVISION_REQUIRED'){const due=assignmentDate_(item.dueDate);return due&&due<today?'OVERDUE':'RETURNED';}if(s==='SUBMITTED'||s==='RESUBMITTED')return 'READY';if(s==='APPROVED')return 'SENT';const due=assignmentDate_(item.dueDate);return due&&due<today?'OVERDUE':'UPCOMING';}
  const s=String(item.status||'').toUpperCase();if(s==='DONE')return 'SENT';const due=assignmentDate_(item.dueDate);return due&&due<today?'OVERDUE':'UPCOMING';
 }
 function assignmentStatusLabel_(s){return ({UPCOMING:'กำลังจะมาถึง',READY:'พร้อมให้ตรวจ',OVERDUE:'เลยกำหนดเวลา',RETURNED:'ส่งคืนแล้ว',SENT:'ส่งแล้ว'})[s]||s;}
@@ -1171,7 +1171,7 @@ async function renderAdminAssignments(){
      main.append(el('strong',{className:'assignment-card-title'},item.title),el('div',{className:'assignment-card-meta'},item.groupName+' · '+(item.kind==='PROGRESS'?'รายงานความก้าวหน้า':'งานกลุ่ม')));
      if(item.detail)main.append(el('div',{className:'assignment-card-detail'},item.detail));
      side.append(el('span',{className:'assignment-status assignment-status-'+assignmentStatusTone_(active)},assignmentStatusLabel_(active)),el('span',{className:'assignment-due'},item.dueDate?'ครบกำหนด '+assignmentDateLabel_(item.dueDate):'ไม่กำหนดวันส่ง'));
-     const open=el('button',{type:'button',className:'secondary'},'เปิดจัดการ');open.onclick=()=>{if(item.kind==='PROGRESS')renderAdminProgressManagement().then(renderAssignmentDetail_);else renderAdminTaskBoard();};
+     const open=el('button',{type:'button',className:'secondary'},'เปิดจัดการ');open.onclick=()=>{if(item.kind==='PROGRESS')renderAdminProgressManagement();else renderAdminTaskBoard();};
      side.append(open);card.append(main,side);section.append(card);
     });list.append(section);
    });
