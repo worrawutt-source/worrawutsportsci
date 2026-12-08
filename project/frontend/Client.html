@@ -1549,7 +1549,7 @@ async function renderTaskBoard(container,groupId,role){
   [['LOW','ต่ำ'],['NORMAL','ปกติ'],['HIGH','สูง'],['URGENT','เร่งด่วน']].forEach(([v,l])=>priority.append(el('option',{value:v},l)));
   const b=el('button',{type:'submit',className:'primary'},'เพิ่มงาน');
   f.append(el('label',{},'ชื่องาน'),title,el('label',{},'รายละเอียด'),detail,el('label',{},'กำหนดส่ง'),due,el('label',{},'ผู้รับผิดชอบ'),assignee,el('label',{},'ความสำคัญ'),priority,b);
-  f.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{const r=await callApi('apiCreateGroupTask',sessionToken,{groupId,title:title.value,detail:detail.value,dueDate:due.value,assignedToUserId:assignee.value,priority:priority.value});showOperationStatus(r.message);await renderRoleTaskBoard()}catch(x){showOperationStatus(x.message,true)}finally{b.disabled=false}};
+  f.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{const r=await callApi('apiCreateGroupTask',sessionToken,{groupId,title:title.value,detail:detail.value,dueDate:due.value,assignedToUserId:assignee.value,priority:priority.value});showOperationStatus(r.message);if(role==='ADMIN')await renderAdminAssignments();else await renderRoleTaskBoard()}catch(x){showOperationStatus(x.message,true)}finally{b.disabled=false}};
   box.append(f);
  }
  if(!d.tasks.length)box.append(el('p',{},'ยังไม่มีงานที่มอบหมาย'));
@@ -1566,7 +1566,7 @@ async function renderTaskBoard(container,groupId,role){
    const editPriority=el('select');[['LOW','ต่ำ'],['NORMAL','ปกติ'],['HIGH','สูง'],['URGENT','เร่งด่วน']].forEach(([v,l])=>editPriority.append(el('option',{value:v},l)));editPriority.value=t.priority||'NORMAL';
    const editAssignee=el('select');editAssignee.append(el('option',{value:''},'ยังไม่ระบุผู้รับผิดชอบ'));d.members.filter(m=>m.userId).forEach(m=>editAssignee.append(el('option',{value:m.userId},m.studentId+' · '+m.name)));editAssignee.value=t.assignedToUserId||'';
    const saveEdit=el('button',{type:'button',className:'secondary'},'บันทึกการแก้ไข');
-   saveEdit.onclick=async()=>{try{await callApi('apiUpdateGroupTask',sessionToken,t.taskId,{title:editTitle.value,detail:editDetail.value,dueDate:editDue.value,priority:editPriority.value,assignedToUserId:editAssignee.value,status:t.status});showOperationStatus('บันทึกการแก้ไขงานแล้ว');await renderRoleTaskBoard()}catch(e){showOperationStatus(e.message,true)}};
+   saveEdit.onclick=async()=>{try{await callApi('apiUpdateGroupTask',sessionToken,t.taskId,{title:editTitle.value,detail:editDetail.value,dueDate:editDue.value,priority:editPriority.value,assignedToUserId:editAssignee.value,status:t.status});showOperationStatus('บันทึกการแก้ไขงานแล้ว');if(role==='ADMIN')await renderAdminAssignments();else await renderRoleTaskBoard()}catch(e){showOperationStatus(e.message,true)}};
    edit.append(el('label',{},'ชื่องาน'),editTitle,el('label',{},'รายละเอียด'),editDetail,el('label',{},'กำหนดส่ง'),editDue,el('label',{},'ความสำคัญ'),editPriority,el('label',{},'ผู้รับผิดชอบ'),editAssignee,saveEdit);item.append(edit);
   }
   const allowed=role==='STUDENT'?['IN_PROGRESS','BLOCKED','DONE']:['OPEN','IN_PROGRESS','BLOCKED','DONE','CANCELLED'];
@@ -1576,10 +1576,10 @@ async function renderTaskBoard(container,groupId,role){
   status.value=t.status;
   const update=el('button',{type:'button',className:'secondary'},'ปรับสถานะ');update.disabled=role==='STUDENT'&&!allowed.includes(t.status);
   status.addEventListener('change',()=>{update.disabled=role==='STUDENT'&&!allowed.includes(status.value)});
-  update.onclick=async()=>{try{await callApi('apiUpdateGroupTask',sessionToken,t.taskId,{status:status.value});showOperationStatus('ปรับสถานะงานแล้ว');await renderRoleTaskBoard()}catch(e){showOperationStatus(e.message,true)}};
+  update.onclick=async()=>{try{await callApi('apiUpdateGroupTask',sessionToken,t.taskId,{status:status.value});showOperationStatus('ปรับสถานะงานแล้ว');if(role==='ADMIN')await renderAdminAssignments();else await renderRoleTaskBoard()}catch(e){showOperationStatus(e.message,true)}};
   item.append(status,update);
   const comment=el('input',{placeholder:'เพิ่มความคิดเห็น/บันทึกการทำงาน'}),cb=el('button',{type:'button',className:'secondary'},'ส่งความคิดเห็น');
-  cb.onclick=async()=>{try{await callApi('apiAddTaskComment',sessionToken,t.taskId,comment.value);showOperationStatus('เพิ่มความคิดเห็นแล้ว');await renderRoleTaskBoard()}catch(e){showOperationStatus(e.message,true)}};
+  cb.onclick=async()=>{try{await callApi('apiAddTaskComment',sessionToken,t.taskId,comment.value);showOperationStatus('เพิ่มความคิดเห็นแล้ว');if(role==='ADMIN')await renderAdminAssignments();else await renderRoleTaskBoard()}catch(e){showOperationStatus(e.message,true)}};
   item.append(comment,cb);
   (t.comments||[]).forEach(c=>item.append(el('p',{},'• '+c.comment)));
   box.append(item);
