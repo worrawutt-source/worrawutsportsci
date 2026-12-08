@@ -1158,9 +1158,9 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 ### CSS rendering hotfix — 8 ธันวาคม 2569
 - Issue from Browser screenshot: assignment workspace CSS appeared as plain text above the application shell.
 - Root cause confirmed in current GitHub source: the assignment CSS block was appended after the closing `</style>` tag in `project/frontend/Styles.html`.
-- Fix: moved the entire existing assignment CSS block inside the single `<style>...</style>` element; no CSS rules or application behavior were otherwise changed.
-- Updated `FRONTEND_CONFIG.COMMIT_SHA` in `00_AppConfigAndEntry.gs` to immutable Styles source commit `66f9b411282dd399ee106ab145a287e4c4598a3a`.
-- Static source check: exactly one opening/closing style tag; assignment CSS occurs before closing style tag; loader pin points to the corrected source commit.
+- Fix: the assignment CSS rules already existed inside `<style>...</style>`; an accidental duplicate copy had been appended after the closing tag. Removed only the duplicate trailing copy, retaining the valid in-style rules.
+- Updated `FRONTEND_CONFIG.COMMIT_SHA` in `00_AppConfigAndEntry.gs` to immutable Styles source commit `79fc5a236fcd9aba943c31a4863159c130f8c754`.
+- Static source check: exactly one opening/closing style tag; exactly one assignment CSS block and it occurs before the closing tag; no CSS remains after `</style>`; loader pin points to the corrected source commit.
 - Browser rendering after fix, GAS runtime, TEST deployment and UAT: NOT TESTED. Requires syncing the updated `00_AppConfigAndEntry.gs` to the existing TEST GAS project and verifying the loaded frontend.
 
 
