@@ -1149,37 +1149,77 @@ async function renderAdminAssignments(){
  try{
   const [pd,taskRows]=await Promise.all([callApi('apiAdminGetProgressManagement',sessionToken),callApi('apiAdminListGroupTasks',sessionToken)]);
   const reports=Array.isArray(pd.reports)?pd.reports:[],tasks=Array.isArray(taskRows)?taskRows:[];
-  const today=new Date();today.setHours(0,0,0,0);const items=[];
-  reports.forEach(r=>{const due=r.status==='REVISION_REQUIRED'?(r.revisionDueAt||r.effectiveDueDate||r.dueDate):(r.effectiveDueDate||r.dueDate);items.push({kind:'PROGRESS',id:r.reportId||r.groupId+':'+r.weekNo,title:'รายงานความก้าวหน้า · สัปดาห์ที่ '+r.weekNo,groupName:r.groupName||'ไม่ระบุกลุ่ม',dueDate:due,status:r.status,detail:r.weekTitle||''});});
-  tasks.forEach(t=>{if(String(t.status||'').toUpperCase()==='CANCELLED')return;items.push({kind:'TASK',id:t.taskId,title:t.title||'งานกลุ่ม',groupName:t.groupName||'ไม่ระบุกลุ่ม',dueDate:t.dueDate,status:t.status,detail:t.detail||''});});
-  const root=el('div',{className:'assignment-workspace'}),toolbar=el('div',{className:'assignment-toolbar'}),search=el('input',{type:'search',placeholder:'ค้นหาชื่องานหรือชื่อกลุ่ม'});
+  const today=new Date();today.setHours(0,0,0,0);
+  const items=[],progressByWeek=new Map(),tasksByDefinition=new Map();
+  reports.forEach(r=>{
+   const week=Number(r.weekNo);if(!progressByWeek.has(week))progressByWeek.set(week,[]);
+   progressByWeek.get(week).push(r);
+  });
+  progressByWeek.forEach((rows,week)=>{
+   const first=rows[0]||{},baseDue=first.dueDate||'';
+   const groupStates=rows.map(r=>{
+    const due=r.status==='REVISION_REQUIRED'?(r.revisionDueAt||r.effectiveDueDate||r.dueDate):(r.effectiveDueDate||r.dueDate);
+    return {status:assignmentStatus_({kind:'PROGRESS',status:r.status,dueDate:due},today),rawStatus:String(r.status||'NOT_SUBMITTED').toUpperCase()};
+   });
+   const states=groupStates.map(x=>x.status);
+   let bucket='UPCOMING';
+   if(states.includes('RETURNED'))bucket='RETURNED';
+   else if(states.includes('READY'))bucket='READY';
+   else if(states.includes('OVERDUE'))bucket='OVERDUE';
+   else if(states.length&&states.every(x=>x==='SENT'))bucket='SENT';
+   const approved=groupStates.filter(x=>x.rawStatus==='APPROVED').length;
+   const waitingReview=groupStates.filter(x=>x.rawStatus==='SUBMITTED'||x.rawStatus==='RESUBMITTED').length;
+   const returned=groupStates.filter(x=>x.rawStatus==='REVISION_REQUIRED').length;
+   const notSubmitted=groupStates.filter(x=>!['SUBMITTED','RESUBMITTED','APPROVED','REVISION_REQUIRED','SUPERSEDED'].includes(x.rawStatus)).length;
+   const overdue=groupStates.filter(x=>x.status==='OVERDUE'&&x.rawStatus!=='REVISION_REQUIRED').length;
+   items.push({kind:'PROGRESS',id:String(week),title:'รายงานความก้าวหน้า · สัปดาห์ที่ '+week,detail:String(first.weekTitle||first.milestone||''),dueDate:baseDue,status:bucket,groupCount:rows.length,summary:'ส่งแล้ว '+approved+' · รอตรวจ '+waitingReview+' · ส่งคืน '+returned+' · รอส่ง '+notSubmitted+(overdue?' · เกินกำหนด '+overdue:''),rawRows:rows});
+  });
+  tasks.forEach(t=>{
+   if(String(t.status||'').toUpperCase()==='CANCELLED')return;
+   const identity=JSON.stringify([String(t.title||''),String(t.detail||''),String(t.weekNo||''),String(t.dueDate||''),String(t.priority||'NORMAL')]);
+   if(!tasksByDefinition.has(identity))tasksByDefinition.set(identity,[]);
+   tasksByDefinition.get(identity).push(t);
+  });
+  tasksByDefinition.forEach((rows,identity)=>{
+   const first=rows[0],groups=new Set(rows.map(x=>String(x.groupId||'')));
+   const done=rows.filter(x=>String(x.status||'').toUpperCase()==='DONE').length;
+   const due=assignmentDate_(first.dueDate);
+   const bucket=rows.length&&done===rows.length?'SENT':due&&due<today?'OVERDUE':'UPCOMING';
+   items.push({kind:'TASK',id:identity,title:first.title||'งานกลุ่ม',detail:first.detail||'',dueDate:first.dueDate||'',status:bucket,groupCount:groups.size,summary:'เสร็จแล้ว '+done+' / '+rows.length+' กลุ่ม',rawRows:rows});
+  });
+  const root=el('div',{className:'assignment-workspace'}),toolbar=el('div',{className:'assignment-toolbar'}),search=el('input',{type:'search',placeholder:'ค้นหาชื่องานหรือรายละเอียด'});
   const createWrap=el('div',{className:'assignment-create-wrap'}),create=el('button',{type:'button',className:'primary'},'+ สร้าง'),menu=el('div',{className:'assignment-create-menu'}),createProgress=el('button',{type:'button',className:'secondary'},'กำหนดรายงานความก้าวหน้า'),createTask=el('button',{type:'button',className:'secondary'},'สร้างงานกลุ่ม');
   createProgress.onclick=()=>renderAdminProgressManagement();createTask.onclick=()=>renderAdminTaskBoard();menu.append(createProgress,createTask);menu.hidden=true;create.onclick=()=>menu.hidden=!menu.hidden;createWrap.append(create,menu);toolbar.append(search,createWrap);root.append(toolbar);
   const defs=[['UPCOMING','กำลังจะมาถึง'],['READY','พร้อมให้ตรวจ'],['OVERDUE','เลยกำหนดเวลา'],['RETURNED','ส่งคืนแล้ว'],['SENT','ส่งแล้ว'],['DRAFT','แบบร่าง']];
   const tabs=el('div',{className:'assignment-tabs'}),list=el('div',{className:'assignment-list'});let active='UPCOMING';
-  const count=s=>s==='DRAFT'?0:items.filter(x=>assignmentStatus_(x,today)===s).length;
+  const count=key=>key==='DRAFT'?0:items.filter(x=>x.status===key).length;
   const render=()=>{
-   tabs.textContent='';defs.forEach(([key,label])=>{const b=el('button',{type:'button',className:'assignment-tab'+(active===key?' active':'')},label);if(count(key))b.append(el('span',{className:'assignment-tab-count'},String(count(key))));b.onclick=()=>{active=key;render();};tabs.append(b);});
-   list.textContent='';const q=String(search.value||'').trim().toLocaleLowerCase();
-   const rows=active==='DRAFT'?[]:items.filter(x=>assignmentStatus_(x,today)===active&&(!q||(x.title+' '+x.groupName+' '+x.detail).toLocaleLowerCase().includes(q)));
+   tabs.textContent='';
+   defs.forEach(([key,label])=>{const b=el('button',{type:'button',className:'assignment-tab'+(active===key?' active':'')},label);if(count(key))b.append(el('span',{className:'assignment-tab-count'},String(count(key))));b.onclick=()=>{active=key;render();};tabs.append(b);});
+   list.textContent='';
+   const q=String(search.value||'').trim().toLocaleLowerCase();
+   const rows=active==='DRAFT'?[]:items.filter(x=>x.status===active&&(!q||(x.title+' '+x.detail).toLocaleLowerCase().includes(q)));
    rows.sort((a,b)=>(assignmentDate_(a.dueDate)?.getTime()||Number.MAX_SAFE_INTEGER)-(assignmentDate_(b.dueDate)?.getTime()||Number.MAX_SAFE_INTEGER));
    if(active==='DRAFT'){list.append(el('p',{className:'assignment-empty'},'ระบบปัจจุบันยังไม่มีสถานะแบบร่างสำหรับงานที่มอบหมาย จึงไม่มีรายการในแท็บนี้'));return;}
    if(!rows.length){list.append(el('p',{className:'assignment-empty'},'ไม่มีงานในสถานะนี้'));return;}
    const grouped=new Map();rows.forEach(x=>{const k=x.dueDate||'NO_DATE';if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(x);});
-   grouped.forEach((group,date)=>{const section=el('section',{className:'assignment-date-group'});section.append(el('h3',{className:'assignment-date-heading'},date==='NO_DATE'?'ไม่กำหนดวันส่ง':assignmentDateLabel_(date)));
-    group.forEach(item=>{const card=el('article',{className:'assignment-card'}),main=el('div',{className:'assignment-card-main'}),side=el('div',{className:'assignment-card-side'});
-     main.append(el('strong',{className:'assignment-card-title'},item.title),el('div',{className:'assignment-card-meta'},item.groupName+' · '+(item.kind==='PROGRESS'?'รายงานความก้าวหน้า':'งานกลุ่ม')));
+   grouped.forEach((group,date)=>{
+    const section=el('section',{className:'assignment-date-group'});section.append(el('h3',{className:'assignment-date-heading'},date==='NO_DATE'?'ไม่กำหนดวันส่ง':assignmentDateLabel_(date)));
+    group.forEach(item=>{
+     const card=el('article',{className:'assignment-card'}),main=el('div',{className:'assignment-card-main'}),side=el('div',{className:'assignment-card-side'});
+     main.append(el('strong',{className:'assignment-card-title'},item.title),el('div',{className:'assignment-card-meta'},'มอบหมายทุกกลุ่ม · '+item.groupCount+' กลุ่ม'));
      if(item.detail)main.append(el('div',{className:'assignment-card-detail'},item.detail));
+     if(item.summary)main.append(el('div',{className:'assignment-card-detail'},item.summary));
      side.append(el('span',{className:'assignment-status assignment-status-'+assignmentStatusTone_(active)},assignmentStatusLabel_(active)),el('span',{className:'assignment-due'},item.dueDate?'ครบกำหนด '+assignmentDateLabel_(item.dueDate):'ไม่กำหนดวันส่ง'));
      const open=el('button',{type:'button',className:'secondary'},'เปิดจัดการ');open.onclick=()=>{if(item.kind==='PROGRESS')renderAdminProgressManagement();else renderAdminTaskBoard();};
      side.append(open);card.append(main,side);section.append(card);
-    });list.append(section);
+    });
+    list.append(section);
    });
   };
   search.addEventListener('input',render);root.append(tabs,list);area.textContent='';area.append(root);render();
  }catch(e){area.textContent='โหลดงานที่มอบหมายไม่สำเร็จ: '+e.message;}
 }
-
 async function renderAdminProgressManagement(){
  const a=$('sectionText');a.textContent='กำลังโหลดการจัดการรายงานความก้าวหน้า...';
  try{
