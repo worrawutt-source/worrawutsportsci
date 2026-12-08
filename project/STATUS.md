@@ -1155,6 +1155,15 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 
 ## Latest implementation — Unified Assignment Management (8 ธันวาคม 2569)
 
+### CSS rendering hotfix — 8 ธันวาคม 2569
+- Issue from Browser screenshot: assignment workspace CSS appeared as plain text above the application shell.
+- Root cause confirmed in current GitHub source: the assignment CSS block was appended after the closing `</style>` tag in `project/frontend/Styles.html`.
+- Fix: moved the entire existing assignment CSS block inside the single `<style>...</style>` element; no CSS rules or application behavior were otherwise changed.
+- Updated `FRONTEND_CONFIG.COMMIT_SHA` in `00_AppConfigAndEntry.gs` to immutable Styles source commit `66f9b411282dd399ee106ab145a287e4c4598a3a`.
+- Static source check: exactly one opening/closing style tag; assignment CSS occurs before closing style tag; loader pin points to the corrected source commit.
+- Browser rendering after fix, GAS runtime, TEST deployment and UAT: NOT TESTED. Requires syncing the updated `00_AppConfigAndEntry.gs` to the existing TEST GAS project and verifying the loaded frontend.
+
+
 - Approved scope: รวมเมนู Admin “จัดการรายงานความก้าวหน้า” และ “จัดการงานกลุ่ม” เป็น “งานที่มอบหมาย” พร้อมแท็บสถานะตามตัวอย่าง
 - Reused existing progress and task APIs; no new API, Sheet, column, migration, role, assessment or scoring changes.
 - Admin navigation and Coordinator dashboard shortcuts route to the unified page; Advisor and Student menus remain unchanged.
