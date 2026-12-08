@@ -1155,6 +1155,16 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 
 ## Latest implementation — Unified Assignment Management (8 ธันวาคม 2569)
 
+### Assignment card aggregation — 8 ธันวาคม 2569
+- Approved clarification: assignment is course-wide and identical for all research groups; do not show one top-level card per group.
+- Frontend renderAdminAssignments() now aggregates progress reports into one card per week across active groups. The card displays total groups and counts for approved/sent, waiting review, returned, and not submitted/overdue.
+- Group tasks with identical title, detail, week, due date and priority are grouped into one course-level card; card displays number of groups and completion count. Search no longer filters by group name.
+- Existing per-group progress review/task management screens remain the drill-down destinations. No backend API, schema, workflow, role, score or data changes.
+- Frontend commit: 478b3b099161b7f17e94ea0a38ab4064aa86be93; loader pin updated in 00_AppConfigAndEntry.gs.
+- Static validation PASS: all 14 GAS/core files and Client script parse; 88 backend API definitions / 78 unique Client API calls with 0 missing; aggregation code and loader pin verified.
+- NOT TESTED: GAS runtime, live data grouping against TEST Spreadsheet, browser visual rendering, performance measurement and UAT. No GAS sync or deployment.
+
+
 ### CSS rendering hotfix — 8 ธันวาคม 2569
 - Issue from Browser screenshot: assignment workspace CSS appeared as plain text above the application shell.
 - Root cause confirmed in current GitHub source: the assignment CSS block was appended after the closing `</style>` tag in `project/frontend/Styles.html`.
