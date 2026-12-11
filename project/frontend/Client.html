@@ -1377,6 +1377,47 @@ async function renderAdvisorOverview(){
   table.append(tbody);tableWrap.append(table);groupSection.append(tableWrap);if(!groups.length)groupSection.append(el('div',{className:'advisor-empty'},'ยังไม่มีกลุ่มที่ได้รับมอบหมาย'));root.append(groupSection);a.append(root);
  }catch(e){a.textContent='โหลดภาพรวมอาจารย์ที่ปรึกษาไม่สำเร็จ: '+e.message;}
 }
+
+async function renderAdminResearchTopicReview(){
+ const area=$('sectionText');area.textContent='กำลังโหลดหัวข้อวิจัยที่นักศึกษาส่ง...';
+ try{
+  const result=await callApi('apiAdminGetResearchTopicReviewQueue',sessionToken);
+  const groups=Array.isArray(result.groups)?result.groups:[];
+  const all=groups.flatMap(g=>(g.topics||[]).map(t=>({group:g.group,topic:t})));
+  const root=el('div',{className:'advisor-workspace'});
+  root.append(el('div',{className:'advisor-page-heading'},el('p',{},'ติดตามหัวข้อวิจัยที่ทุกกลุ่มส่งเข้าระบบ ตรวจสอบรายละเอียด ประวัติ และสถานะการพิจารณาจากอาจารย์ที่ปรึกษา')));
+  const countBy=status=>all.filter(x=>String(x.topic.reviewStatus||'').toUpperCase()===status).length;
+  const summary=el('div',{className:'advisor-review-summary'});
+  [['รอตรวจ',countBy('PENDING'),'danger'],['เห็นชอบ',countBy('APPROVED'),'success'],['ส่งกลับแก้ไข',countBy('REVISION_REQUIRED'),'warning'],['ไม่เห็นชอบ',countBy('REJECTED'),'danger']].forEach(([label,n,tone])=>summary.append(el('div',{className:'advisor-review-count advisor-review-count-'+tone},el('span',{},label),el('strong',{},String(n)))));
+  root.append(summary);
+  const controls=el('div',{className:'assignment-toolbar'}),search=el('input',{type:'search',placeholder:'ค้นหาชื่อกลุ่มหรือชื่อเรื่องวิจัย'}),filter=el('select',{});
+  [['ALL','ทุกสถานะ'],['PENDING','รอตรวจ'],['APPROVED','เห็นชอบ'],['REVISION_REQUIRED','ส่งกลับแก้ไข'],['REJECTED','ไม่เห็นชอบ']].forEach(([v,l])=>filter.append(el('option',{value:v},l)));
+  controls.append(search,filter);root.append(controls);
+  const list=el('div',{className:'assignment-list'});
+  const statusLabel={PENDING:'รอตรวจ',APPROVED:'อาจารย์ที่ปรึกษาเห็นชอบ',REVISION_REQUIRED:'ส่งกลับแก้ไข',REJECTED:'ไม่เห็นชอบ'};
+  const tone={PENDING:'danger',APPROVED:'success',REVISION_REQUIRED:'warning',REJECTED:'danger'};
+  const render=()=>{
+   list.textContent='';const q=String(search.value||'').trim().toLocaleLowerCase(),selected=filter.value;
+   const rows=all.filter(x=>(selected==='ALL'||String(x.topic.reviewStatus||'').toUpperCase()===selected)&&(!q||(String(x.group.groupName)+' '+String(x.topic.titleTh)+' '+String(x.topic.titleEn)).toLocaleLowerCase().includes(q)));
+   if(!rows.length){list.append(el('div',{className:'advisor-empty'},'ไม่พบหัวข้อวิจัยตามเงื่อนไข'));return;}
+   rows.sort((a,b)=>new Date(b.topic.submittedAt||0)-new Date(a.topic.submittedAt||0));
+   rows.forEach(({group,topic})=>{
+    const card=el('article',{className:'advisor-review-card'});
+    card.append(el('div',{className:'advisor-review-card-head'},el('strong',{},group.groupName||'กลุ่มวิจัย'),el('span',{className:'advisor-status advisor-status-'+(tone[String(topic.reviewStatus||'').toUpperCase()]||'warning')},statusLabel[String(topic.reviewStatus||'').toUpperCase()]||topic.reviewStatus||'ไม่ระบุสถานะ')));
+    card.append(el('h4',{},topic.titleTh||'ไม่ระบุชื่อเรื่อง'));
+    if(topic.titleEn)card.append(el('p',{},'ชื่อเรื่องภาษาอังกฤษ: '+topic.titleEn));
+    card.append(el('p',{className:'advisor-group-meta'},'เวอร์ชัน '+topic.versionNo+' · สมาชิก '+group.memberCount+' คน · อาจารย์ที่ปรึกษา: '+group.advisorName));
+    card.append(el('p',{className:'advisor-group-meta'},'ส่งเมื่อ '+(topic.submittedAt?new Date(topic.submittedAt).toLocaleString('th-TH'):'ไม่ระบุวันที่')));
+    const detail=el('details',{className:'advisor-document-list'});detail.append(el('summary',{},'ดูรายละเอียดหัวข้อวิจัย'));
+    detail.append(el('p',{},'ปัญหาวิจัย: '+(topic.problem||'—')),el('p',{},'วัตถุประสงค์: '+(topic.objectives||'—')),el('p',{},'ความสำคัญของการวิจัย: '+(topic.significance||'—')));
+    if(topic.reviewComment)detail.append(el('div',{className:'advisor-review-comment'},'ข้อเสนอแนะจากอาจารย์ที่ปรึกษา: '+topic.reviewComment));
+    card.append(detail);list.append(card);
+   });
+  };
+  search.addEventListener('input',render);filter.addEventListener('change',render);root.append(list);area.textContent='';area.append(root);render();
+ }catch(e){area.textContent='โหลดรายการหัวข้อวิจัยไม่สำเร็จ: '+e.message;}
+}
+
 async function renderAdvisorReview(groupFilter){
  const a=$('sectionText');a.textContent='กำลังโหลดงานที่ต้องตรวจ...';
  try{
