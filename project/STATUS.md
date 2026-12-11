@@ -1184,3 +1184,16 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 - Branch: feature/unified-assignment-management @ ffa5d31d5644a93311a56eb41fd92c9c4085d150 before this documentation-only update. Draft PR #10: https://github.com/worrawutt-source/worrawutsportsci/pull/10 (base is PR #9 feature branch; merge PR #9 first, then retarget/rebase this PR to release branch).
 - No GAS sync, deployment or data change. setup.gs unchanged.
 - Next: inspect diff and complete static checks; no deployment without separate approval.
+
+
+### Student topic submission gate + Admin topic monitoring — 11 ธันวาคม 2569
+- Approved topic submission gate already exists in this branch from CHG-006 / PR #9: only the active group leader can submit; initial submission and resubmission require an approved Advisor assignment whose Advisor account is ACTIVE and has role ADVISOR. Draft save remains available. Backend rechecks the gate inside ScriptLock; Student UI disables Send when not approved.
+- Added Admin menu item `ตรวจหัวข้อวิจัย`.
+- Added Admin-only `apiAdminGetResearchTopicReviewQueue(token)` in `50_Assessment.gs`. It batch-reads active groups, submitted topic versions, approved advisor assignments, users and active members once per sheet; returns only groups with submitted topic versions.
+- Added read-only Admin monitoring UI: status counters (PENDING / APPROVED / REVISION_REQUIRED / REJECTED), search by group/topic, group and advisor information, submission timestamp, version history and topic details/comments. Advisor account unavailability is indicated.
+- Admin view is monitoring-only; actual topic decision remains in the Advisor workflow to avoid treating an Admin action as Advisor approval. Existing `apiAdvisorReviewResearchTopic` authorization and workflow unchanged.
+- No new sheet, column, migration, role or score changes. Existing APIs and data schema reused.
+- Changed files: `project/gas-source/50_Assessment.gs`, `project/gas-source/10_AuthAndUserAdministration.gs`, `project/frontend/Client.html`, `project/gas-source/00_AppConfigAndEntry.gs`.
+- Frontend immutable pin: `10b265fe6587847b21184bf7bd15c69d87b69846`; current source Client includes Admin route and renderer.
+- Static validation PASS: 14 GAS/core files + Client script parse; 89 backend API definitions / 79 unique Client calls; 0 missing APIs; Admin API role guard, menu route, read-only behavior, Student gate and immutable pin verified.
+- NOT TESTED: GAS runtime, live TEST Spreadsheet, browser rendering, role-based end-to-end flows, performance measurement and UAT. No GAS sync, deployment or data changes.
