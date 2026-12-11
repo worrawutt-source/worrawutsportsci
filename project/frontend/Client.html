@@ -360,6 +360,7 @@ function renderDashboard(d){
       else if(routeLabel==='จัดการกลุ่มวิจัย' && currentDashboard.user.roleId==='ADMIN') await renderGroupAdmin();
       else if(routeLabel==='กำหนดอาจารย์ที่ปรึกษา' && currentDashboard.user.roleId==='ADMIN') await renderAdvisorAssignment();
       else if(routeLabel==='บันทึกการเข้าพบที่ปรึกษา' || routeLabel==='บันทึกการเข้าพบ' || routeLabel==='บันทึกการพบอาจารย์' || advisorFallback==='meetings') await renderMeetingAttendance();
+      else if(routeLabel==='ตรวจหัวข้อวิจัย' && currentDashboard.user.roleId==='ADMIN') await renderAdminResearchTopicReview();
       else if(routeLabel==='งานที่มอบหมาย' && currentDashboard.user.roleId==='ADMIN') await renderAdminAssignments();
       else if(routeLabel==='จัดการรายงานความก้าวหน้า' && currentDashboard.user.roleId==='ADMIN') await renderAdminProgressManagement();
       else if(routeLabel==='จัดการงานกลุ่ม' && currentDashboard.user.roleId==='ADMIN') await renderAdminTaskBoard();
