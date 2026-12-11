@@ -154,6 +154,36 @@ function apiGetStudentResearchData(token,requestedGroupId){
  * Advisor review queue: batch-load only the assigned groups' submitted research
  * content. Keeps the browser from issuing one research-data request per group.
  */
+
+
+/** Admin read-only queue for monitoring all submitted research topic versions. */
+function apiAdminGetResearchTopicReviewQueue(token){
+  requireSession_(token,[ROLE.ADMIN]);
+  const groups=readObjectsFresh_('RESEARCH_GROUPS').filter(g=>String(g.STATUS||'').toUpperCase()==='ACTIVE');
+  const topics=readObjectsFresh_('RESEARCH_TOPIC_VERSIONS');
+  const assignments=readObjectsFresh_('ADVISOR_ASSIGNMENTS').filter(a=>String(a.STATUS||'').toUpperCase()==='APPROVED');
+  const users=readObjectsFresh_('SYS_USERS');
+  const members=readObjectsFresh_('GROUP_MEMBERS').filter(m=>String(m.STATUS||'').toUpperCase()==='ACTIVE');
+  const usersById=new Map(users.map(u=>[String(u.USER_ID),u]));
+  const assignmentsByGroup=new Map();
+  assignments.forEach(a=>{const key=String(a.GROUP_ID||'');if(!assignmentsByGroup.has(key))assignmentsByGroup.set(key,[]);assignmentsByGroup.get(key).push(a);});
+  const topicsByGroup=new Map();
+  topics.forEach(t=>{const key=String(t.GROUP_ID||'');if(!topicsByGroup.has(key))topicsByGroup.set(key,[]);topicsByGroup.get(key).push(t);});
+  const membersByGroup=new Map();
+  members.forEach(m=>{const key=String(m.GROUP_ID||'');membersByGroup.set(key,(membersByGroup.get(key)||0)+1);});
+  const result=groups.map(g=>{
+    const groupId=String(g.GROUP_ID||'');
+    const advisor=(assignmentsByGroup.get(groupId)||[]).map(a=>usersById.get(String(a.ADVISOR_USER_ID||''))).find(u=>u&&String(u.ROLE_ID||'').toUpperCase()===ROLE.ADVISOR);
+    const rows=(topicsByGroup.get(groupId)||[]).slice().sort((a,b)=>Number(b.VERSION_NO||0)-Number(a.VERSION_NO||0));
+    if(!rows.length)return null;
+    return {
+      group:{groupId,groupName:g.GROUP_NAME||'',memberCount:membersByGroup.get(groupId)||0,advisorName:advisor?String(advisor.DISPLAY_NAME||advisor.EMAIL||''):'ยังไม่ได้รับการแต่งตั้ง/อนุมัติ'},
+      topics:rows.map(t=>({versionId:t.VERSION_ID,versionNo:Number(t.VERSION_NO)||0,titleTh:t.TITLE_TH||'',titleEn:t.TITLE_EN||'',problem:t.PROBLEM_STATEMENT||'',objectives:t.OBJECTIVES||'',significance:t.RESEARCH_SIGNIFICANCE||'',status:t.STATUS||'',reviewStatus:t.REVIEW_STATUS||'',submittedAt:t.SUBMITTED_AT instanceof Date?t.SUBMITTED_AT.toISOString():String(t.SUBMITTED_AT||''),reviewComment:t.REVIEW_COMMENT||''}))
+    };
+  }).filter(Boolean);
+  result.sort((a,b)=>String(a.group.groupName).localeCompare(String(b.group.groupName),'th'));
+  return sanitizeForClient_({groups:result});
+}
 function apiGetAdvisorReviewQueue(token){
   const ctx=requireSession_(token,[ROLE.ADVISOR]);
   const groups=getAdvisorAssignedGroups_(ctx.user.USER_ID);
