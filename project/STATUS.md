@@ -1152,3 +1152,48 @@ Do not copy Client.html or Styles.html into GAS; they are loaded from GitHub at 
 - `development` contains the separate Sport Nutrition Classroom project and is excluded.
 - Runtime status: GAS runtime/Spreadsheet execution, Browser TEST, regression/UAT, and TEST deployment: NOT TESTED / NOT PERFORMED. No production change.
 - Next action: create/use a separate TEST Apps Script copy for RC; preserve its existing `appsscript.json`, Script Properties, and `setup.gs`; sync the 13 numbered modules plus `code.gs`; verify TEST DB configuration before deployment; then run the R0/R1 smoke and regression matrix. Do not replace the current working deployment until TEST UAT is accepted.
+
+## Latest implementation — Unified Assignment Management (8 ธันวาคม 2569)
+
+### Assignment card aggregation — 8 ธันวาคม 2569
+- Approved clarification: assignment is course-wide and identical for all research groups; do not show one top-level card per group.
+- Frontend renderAdminAssignments() now aggregates progress reports into one card per week across active groups. The card displays total groups and counts for approved/sent, waiting review, returned, and not submitted/overdue.
+- Group tasks with identical title, detail, week, due date and priority are grouped into one course-level card; card displays number of groups and completion count. Search no longer filters by group name.
+- Existing per-group progress review/task management screens remain the drill-down destinations. No backend API, schema, workflow, role, score or data changes.
+- Frontend commit: 478b3b099161b7f17e94ea0a38ab4064aa86be93; loader pin updated in 00_AppConfigAndEntry.gs.
+- Static validation PASS: all 14 GAS/core files and Client script parse; 88 backend API definitions / 78 unique Client API calls with 0 missing; aggregation code and loader pin verified.
+- NOT TESTED: GAS runtime, live data grouping against TEST Spreadsheet, browser visual rendering, performance measurement and UAT. No GAS sync or deployment.
+
+
+### CSS rendering hotfix — 8 ธันวาคม 2569
+- Issue from Browser screenshot: assignment workspace CSS appeared as plain text above the application shell.
+- Root cause confirmed in current GitHub source: the assignment CSS block was appended after the closing `</style>` tag in `project/frontend/Styles.html`.
+- Fix: the assignment CSS rules already existed inside `<style>...</style>`; an accidental duplicate copy had been appended after the closing tag. Removed only the duplicate trailing copy, retaining the valid in-style rules.
+- Updated `FRONTEND_CONFIG.COMMIT_SHA` in `00_AppConfigAndEntry.gs` to immutable Styles source commit `79fc5a236fcd9aba943c31a4863159c130f8c754`.
+- Static source check: exactly one opening/closing style tag; exactly one assignment CSS block and it occurs before the closing tag; no CSS remains after `</style>`; loader pin points to the corrected source commit.
+- Browser rendering after fix, GAS runtime, TEST deployment and UAT: NOT TESTED. Requires syncing the updated `00_AppConfigAndEntry.gs` to the existing TEST GAS project and verifying the loaded frontend.
+
+
+- Approved scope: รวมเมนู Admin “จัดการรายงานความก้าวหน้า” และ “จัดการงานกลุ่ม” เป็น “งานที่มอบหมาย” พร้อมแท็บสถานะตามตัวอย่าง
+- Reused existing progress and task APIs; no new API, Sheet, column, migration, role, assessment or scoring changes.
+- Admin navigation and Coordinator dashboard shortcuts route to the unified page; Advisor and Student menus remain unchanged.
+- The Draft tab is explicit about the current schema limitation: there is no assignment draft status. Weekly progress receive/open-close remains manually controlled; due dates do not auto-close submissions.
+- Files: Client.html, Styles.html, 10_AuthAndUserAdministration.gs (Admin menu only), 00_AppConfigAndEntry.gs (frontend immutable pin only), STATUS.md, existing Master Plan Change Log.
+- Validation: static validation pending. GAS runtime, Browser, live Spreadsheet, performance, UAT and deployment NOT TESTED.
+- Performance: inbox initial load makes two existing read API calls in parallel; each existing API retains its existing Spreadsheet read pattern. No measured latency or Spreadsheet operation benchmark is available, so no speed improvement is claimed.
+- Branch: feature/unified-assignment-management @ ffa5d31d5644a93311a56eb41fd92c9c4085d150 before this documentation-only update. Draft PR #10: https://github.com/worrawutt-source/worrawutsportsci/pull/10 (base is PR #9 feature branch; merge PR #9 first, then retarget/rebase this PR to release branch).
+- No GAS sync, deployment or data change. setup.gs unchanged.
+- Next: inspect diff and complete static checks; no deployment without separate approval.
+
+
+### Student topic submission gate + Admin topic monitoring — 11 ธันวาคม 2569
+- Approved topic submission gate already exists in this branch from CHG-006 / PR #9: only the active group leader can submit; initial submission and resubmission require an approved Advisor assignment whose Advisor account is ACTIVE and has role ADVISOR. Draft save remains available. Backend rechecks the gate inside ScriptLock; Student UI disables Send when not approved.
+- Added Admin menu item `ตรวจหัวข้อวิจัย`.
+- Added Admin-only `apiAdminGetResearchTopicReviewQueue(token)` in `50_Assessment.gs`. It batch-reads active groups, submitted topic versions, approved advisor assignments, users and active members once per sheet; returns only groups with submitted topic versions.
+- Added read-only Admin monitoring UI: status counters (PENDING / APPROVED / REVISION_REQUIRED / REJECTED), search by group/topic, group and advisor information, submission timestamp, version history and topic details/comments. Advisor account unavailability is indicated.
+- Admin view is monitoring-only; actual topic decision remains in the Advisor workflow to avoid treating an Admin action as Advisor approval. Existing `apiAdvisorReviewResearchTopic` authorization and workflow unchanged.
+- No new sheet, column, migration, role or score changes. Existing APIs and data schema reused.
+- Changed files: `project/gas-source/50_Assessment.gs`, `project/gas-source/10_AuthAndUserAdministration.gs`, `project/frontend/Client.html`, `project/gas-source/00_AppConfigAndEntry.gs`.
+- Frontend immutable pin: `10b265fe6587847b21184bf7bd15c69d87b69846`; current source Client includes Admin route and renderer.
+- Static validation PASS: 14 GAS/core files + Client script parse; 89 backend API definitions / 79 unique Client calls; 0 missing APIs; Admin API role guard, menu route, read-only behavior, Student gate and immutable pin verified.
+- NOT TESTED: GAS runtime, live TEST Spreadsheet, browser rendering, role-based end-to-end flows, performance measurement and UAT. No GAS sync, deployment or data changes.
