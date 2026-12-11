@@ -177,7 +177,7 @@ function apiAdminGetResearchTopicReviewQueue(token){
     const rows=(topicsByGroup.get(groupId)||[]).slice().sort((a,b)=>Number(b.VERSION_NO||0)-Number(a.VERSION_NO||0));
     if(!rows.length)return null;
     return {
-      group:{groupId,groupName:g.GROUP_NAME||'',memberCount:membersByGroup.get(groupId)||0,advisorName:advisor?String(advisor.DISPLAY_NAME||advisor.EMAIL||''):'ยังไม่ได้รับการแต่งตั้ง/อนุมัติ'},
+      group:{groupId,groupName:g.GROUP_NAME||'',memberCount:membersByGroup.get(groupId)||0,advisorName:advisor?(String(advisor.DISPLAY_NAME||advisor.EMAIL||'')+(String(advisor.STATUS||'').toUpperCase()==='ACTIVE'?'':' (บัญชีไม่พร้อมใช้งาน)')):'ยังไม่ได้รับการแต่งตั้ง/อนุมัติ'},
       topics:rows.map(t=>({versionId:t.VERSION_ID,versionNo:Number(t.VERSION_NO)||0,titleTh:t.TITLE_TH||'',titleEn:t.TITLE_EN||'',problem:t.PROBLEM_STATEMENT||'',objectives:t.OBJECTIVES||'',significance:t.RESEARCH_SIGNIFICANCE||'',status:t.STATUS||'',reviewStatus:t.REVIEW_STATUS||'',submittedAt:t.SUBMITTED_AT instanceof Date?t.SUBMITTED_AT.toISOString():String(t.SUBMITTED_AT||''),reviewComment:t.REVIEW_COMMENT||''}))
     };
   }).filter(Boolean);
